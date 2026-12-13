@@ -667,6 +667,15 @@ function GlobalStyle() {
       @keyframes gmPop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
       @keyframes gmFloat { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-46px); opacity: 0; } }
       @media (prefers-reduced-motion: reduce) { .gm-in, .gm-out, .gm-idle, .gm-breathe, .gm-jump, .gm-shake, .gm-nod, .gm-walking .gm-leg-a, .gm-walking .gm-leg-b, .gm-walking .gm-arm-a, .gm-walking .gm-arm-b, .gm-walking, .gm-sweat, .gm-bubble, .gm-float { animation: none !important; } }
+      .lab-p { animation: labBurst 1s ease-out both; }
+      .lab-flash { transform-box: fill-box; transform-origin: center; animation: labFlash 0.6s ease-out both; }
+      .lab-smoke { transform-box: fill-box; transform-origin: center; animation: labSmoke 1.6s ease-out both; }
+      .lab-bubble { animation: labBubble 2s ease-in infinite; }
+      @keyframes labBurst { 0% { transform: translate(0, 0) scale(1); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(0.2); opacity: 0; } }
+      @keyframes labFlash { 0% { transform: scale(0.2); opacity: 0.95; } 100% { transform: scale(2.6); opacity: 0; } }
+      @keyframes labSmoke { 0% { transform: translateY(0) scale(0.5); opacity: 0.8; } 100% { transform: translateY(-52px) scale(1.9); opacity: 0; } }
+      @keyframes labBubble { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: 0.9; } 100% { transform: translateY(-26px); opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) { .lab-p, .lab-flash, .lab-smoke, .lab-bubble { animation: none !important; } .lab-p { opacity: 0; } }
       .pp-home-grid { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
       @media (min-width: 760px) { .pp-home-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } }
       .pp-tile { appearance: none; -webkit-appearance: none; text-align: left; font: inherit; color: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 10px; padding: 18px; min-height: 132px; width: 100%; }
@@ -5032,10 +5041,157 @@ const DX_AP = [
     treat: "Surgery, radiotherapy and chemotherapy." }
 ];
 
+
+/* ---------------------------------------------------------------------- */
+/* Game Mode: chemistry lab (IGCSE, A Level, AP)                            */
+/* ---------------------------------------------------------------------- */
+
+// Each row: [group, goal, method, act, result, why, no]
+// goal   = what the scientist says they want to do ("Choose the test" mode). method = the correct test, with its positive sign.
+// act    = what the scientist is doing ("Predict the result" mode). result = what you would see.
+// no     = other texts that are also correct for this row, so they are never used as a wrong option.
+const chemRows = (rows) => rows.map(([g, goal, method, act, result, why, no], i) => ({ id: String(i), g, goal, method, act, result, why, no: no || [] }));
+
+const CHEM_IGCSE = chemRows([
+  ["Gas tests", "I collected a colourless gas from zinc and dilute acid. How can I check that it is hydrogen?", "Hold a lit splint at the open end of the tube: it goes out with a squeaky pop", "I hold a lit splint at the mouth of a tube of hydrogen.", "The flame goes out with a squeaky pop", "Hydrogen burns rapidly in air, making a small explosion and water.", ["Add zinc to dilute sulfuric acid"]],
+  ["Gas tests", "I made a gas by adding manganese(IV) oxide to hydrogen peroxide. How can I check that it is oxygen?", "Put a glowing splint into the gas: it relights", "I put a glowing splint into a tube of oxygen.", "The glowing splint relights", "Oxygen supports burning, so the splint glows brighter and relights."],
+  ["Gas tests", "Bubbles of gas came off when I added acid to marble chips. How can I check that it is carbon dioxide?", "Bubble the gas through limewater: it turns milky", "I bubble carbon dioxide through limewater.", "The limewater turns milky", "Carbon dioxide reacts with calcium hydroxide to make insoluble calcium carbonate.", ["Add dilute hydrochloric acid: it fizzes and the gas turns limewater milky"]],
+  ["Gas tests", "A pale yellow-green gas formed at the anode when I electrolysed brine. How can I check that it is chlorine?", "Hold damp litmus paper in the gas: it is bleached white", "I hold damp litmus paper in chlorine gas.", "The litmus paper is bleached white", "Chlorine reacts with the water on the paper and bleaches the dye."],
+  ["Gas tests", "A pungent gas came off when I warmed an ammonium salt with sodium hydroxide. How can I check that it is ammonia?", "Hold damp red litmus paper in the gas: it turns blue", "I hold damp red litmus paper in ammonia gas.", "The red litmus paper turns blue", "Ammonia is an alkaline gas, so it turns damp red litmus paper blue.", ["Warm with aqueous sodium hydroxide: ammonia gas is given off and turns damp red litmus paper blue", "Warm with aqueous sodium hydroxide and aluminium foil: ammonia gas is given off and turns damp red litmus paper blue", "Ammonia gas is given off and turns the damp red litmus paper blue", "Dip red litmus paper in it: it turns blue"]],
+  ["Water", "I want to show that a colourless liquid contains water, using a white powder.", "Add anhydrous copper(II) sulfate: the white powder turns blue", "I add anhydrous copper(II) sulfate to a liquid that contains water.", "The white powder turns blue", "The anhydrous salt takes in water to form blue hydrated copper(II) sulfate.", ["Dip blue cobalt(II) chloride paper into the liquid: it turns pink"]],
+  ["Water", "I want to show that a liquid contains water, using a blue paper.", "Dip blue cobalt(II) chloride paper into the liquid: it turns pink", "I dip dry blue cobalt(II) chloride paper into water.", "The blue paper turns pink", "Cobalt(II) chloride changes from blue to pink when it takes in water.", ["Add anhydrous copper(II) sulfate: the white powder turns blue"]],
+  ["Water", "I want to show that a clear liquid is pure water and not a solution.", "Measure its boiling point: pure water boils at exactly 100 °C", "I heat pure water at normal pressure and watch the thermometer.", "It boils at exactly 100 °C and the temperature stays constant", "Impurities change the boiling point, so a sharp boiling point shows a pure substance."],
+  ["Flame tests", "A white salt might contain lithium ions. How can I check?", "Do a flame test: a crimson (red) flame", "I put a lithium compound into a roaring Bunsen flame.", "A crimson (red) flame", "Each metal ion gives out its own colour of light when heated."],
+  ["Flame tests", "A white salt might contain sodium ions. How can I check?", "Do a flame test: a yellow flame", "I put a sodium compound into a roaring Bunsen flame.", "A yellow flame", "Each metal ion gives out its own colour of light when heated."],
+  ["Flame tests", "A white salt might contain potassium ions. How can I check?", "Do a flame test: a lilac flame", "I put a potassium compound into a roaring Bunsen flame.", "A lilac flame", "Each metal ion gives out its own colour of light when heated."],
+  ["Flame tests", "A green-blue solid might contain copper(II) ions. How can I check using a flame?", "Do a flame test: a blue-green flame", "I put a copper(II) compound into a roaring Bunsen flame.", "A blue-green flame", "Each metal ion gives out its own colour of light when heated."],
+  ["Metal ions", "A solution is pale blue. How can I check that it contains copper(II) ions?", "Add aqueous sodium hydroxide: a light blue precipitate forms that does not dissolve in excess", "I add aqueous sodium hydroxide, a little at a time and then in excess, to a solution of copper(II) ions.", "A light blue precipitate forms and does not dissolve in excess", "The precipitate is copper(II) hydroxide.", ["Add aqueous ammonia, then excess: a light blue precipitate forms that dissolves to give a deep blue solution"]],
+  ["Metal ions", "A pale blue solution might contain copper(II) ions. I want to check using aqueous ammonia.", "Add aqueous ammonia, then excess: a light blue precipitate forms that dissolves to give a deep blue solution", "I add aqueous ammonia, a little at a time and then in excess, to a solution of copper(II) ions.", "A light blue precipitate forms, then dissolves in excess to give a deep blue solution", "A soluble deep blue complex ion forms in excess ammonia.", ["Add aqueous sodium hydroxide: a light blue precipitate forms that does not dissolve in excess"]],
+  ["Metal ions", "A pale green solution might contain iron(II) ions. How can I check?", "Add aqueous sodium hydroxide: a green precipitate forms", "I add aqueous sodium hydroxide to a solution of iron(II) ions.", "A green precipitate forms", "The precipitate is iron(II) hydroxide."],
+  ["Metal ions", "A yellow-brown solution might contain iron(III) ions. How can I check?", "Add aqueous sodium hydroxide: a red-brown precipitate forms", "I add aqueous sodium hydroxide to a solution of iron(III) ions.", "A red-brown precipitate forms", "The precipitate is iron(III) hydroxide."],
+  ["Metal ions", "A colourless solution might contain calcium ions. How can I check?", "Add aqueous sodium hydroxide: a white precipitate forms that does not dissolve in excess", "I add aqueous sodium hydroxide, then excess, to a solution of calcium ions.", "A white precipitate forms and does not dissolve in excess", "Calcium hydroxide is only slightly soluble."],
+  ["Metal ions", "A colourless solution might contain aluminium or zinc ions. How can I check using sodium hydroxide?", "Add aqueous sodium hydroxide: a white precipitate forms that dissolves in excess to give a colourless solution", "I add aqueous sodium hydroxide, then excess, to a solution of aluminium ions.", "A white precipitate forms, then dissolves in excess to give a colourless solution", "Aluminium and zinc hydroxides both dissolve in excess sodium hydroxide."],
+  ["Metal ions", "A solution gives a white precipitate with sodium hydroxide that dissolves in excess. I want to show that the ion is aluminium and not zinc.", "Add aqueous ammonia: a white precipitate forms that does not dissolve in excess", "I add aqueous ammonia, then excess, to a solution of aluminium ions.", "A white precipitate forms and does not dissolve in excess", "Aluminium hydroxide does not dissolve in excess ammonia, but zinc hydroxide does."],
+  ["Metal ions", "A solution gives a white precipitate with sodium hydroxide that dissolves in excess. I want to show that the ion is zinc and not aluminium.", "Add aqueous ammonia: a white precipitate forms that dissolves in excess to give a colourless solution", "I add aqueous ammonia, then excess, to a solution of zinc ions.", "A white precipitate forms, then dissolves in excess to give a colourless solution", "Zinc hydroxide dissolves in excess ammonia, but aluminium hydroxide does not."],
+  ["Metal ions", "A salt might contain ammonium ions. How can I check?", "Warm with aqueous sodium hydroxide: ammonia gas is given off and turns damp red litmus paper blue", "I warm an ammonium salt with aqueous sodium hydroxide and hold damp red litmus paper above it.", "Ammonia gas is given off and turns the damp red litmus paper blue", "Alkali releases ammonia gas from ammonium salts.", ["The red litmus paper turns blue", "Hold damp red litmus paper in the gas: it turns blue", "Warm with aqueous sodium hydroxide and aluminium foil: ammonia gas is given off and turns damp red litmus paper blue"]],
+  ["Non-metal ions", "A white solid might be a carbonate. How can I check?", "Add dilute hydrochloric acid: it fizzes and the gas turns limewater milky", "I add dilute hydrochloric acid to a carbonate and pass the gas into limewater.", "It fizzes and the limewater turns milky", "Acids react with carbonates to make carbon dioxide.", ["Bubble the gas through limewater: it turns milky"]],
+  ["Non-metal ions", "A colourless solution might contain chloride ions. How can I check?", "Add dilute nitric acid, then aqueous silver nitrate: a white precipitate forms", "I add dilute nitric acid and then aqueous silver nitrate to a solution of chloride ions.", "A white precipitate of silver chloride forms", "The nitric acid removes carbonate ions that could also give a precipitate."],
+  ["Non-metal ions", "A colourless solution might contain bromide ions. How can I check?", "Add dilute nitric acid, then aqueous silver nitrate: a cream precipitate forms", "I add dilute nitric acid and then aqueous silver nitrate to a solution of bromide ions.", "A cream precipitate of silver bromide forms", "Silver bromide is cream coloured."],
+  ["Non-metal ions", "A colourless solution might contain iodide ions. How can I check?", "Add dilute nitric acid, then aqueous silver nitrate: a yellow precipitate forms", "I add dilute nitric acid and then aqueous silver nitrate to a solution of iodide ions.", "A yellow precipitate of silver iodide forms", "Silver iodide is yellow."],
+  ["Non-metal ions", "A colourless solution might contain sulfate ions. How can I check?", "Add dilute hydrochloric acid, then aqueous barium chloride: a white precipitate forms", "I add dilute hydrochloric acid and then aqueous barium chloride to a solution of sulfate ions.", "A white precipitate of barium sulfate forms", "Barium sulfate is insoluble."],
+  ["Non-metal ions", "A colourless solution might contain nitrate ions. How can I check?", "Warm with aqueous sodium hydroxide and aluminium foil: ammonia gas is given off and turns damp red litmus paper blue", "I warm a nitrate solution with aqueous sodium hydroxide and aluminium foil and hold damp red litmus paper above it.", "Ammonia gas is given off and turns the damp red litmus paper blue", "Aluminium reduces nitrate ions to ammonia in alkaline solution.", ["The red litmus paper turns blue", "Hold damp red litmus paper in the gas: it turns blue", "Warm with aqueous sodium hydroxide: ammonia gas is given off and turns damp red litmus paper blue"]],
+  ["Acids and alkalis", "I want to show that a solution is acidic using litmus paper.", "Dip blue litmus paper in it: it turns red", "I dip blue litmus paper into dilute hydrochloric acid.", "The blue litmus paper turns red", "Acids turn blue litmus red."],
+  ["Acids and alkalis", "I want to show that a solution is alkaline using litmus paper.", "Dip red litmus paper in it: it turns blue", "I dip red litmus paper into sodium hydroxide solution.", "The red litmus paper turns blue", "Alkalis turn red litmus blue.", ["Hold damp red litmus paper in the gas: it turns blue"]],
+  ["Acids and alkalis", "I want to find the approximate pH of a colourless solution.", "Add universal indicator and match the colour to the pH chart", "I add universal indicator to pure water.", "The indicator turns green (pH 7)", "Universal indicator changes colour from red (acid) through green (neutral) to purple (alkali)."],
+  ["Acids and alkalis", "I want to show that a solution is alkaline using a colourless indicator.", "Add phenolphthalein: it turns pink", "I add phenolphthalein to dilute sodium hydroxide.", "The colourless indicator turns pink", "Phenolphthalein is pink in alkali and colourless in acid."],
+  ["Acids and alkalis", "I want to show that a solution is acidic using an orange indicator.", "Add methyl orange: it turns red", "I add methyl orange to dilute hydrochloric acid.", "The indicator turns red", "Methyl orange is red in acid and yellow in alkali."],
+  ["Organic tests", "I want to show that a hydrocarbon is an alkene (unsaturated).", "Shake with bromine water: the orange colour disappears", "I shake ethene with orange bromine water.", "The bromine water turns from orange to colourless", "Alkenes have a C=C double bond that reacts with bromine."],
+  ["Organic tests", "I want to show that hexane is an alkane (saturated).", "Shake with bromine water: it stays orange", "I shake hexane with orange bromine water.", "The bromine water stays orange", "Alkanes are saturated and do not react with bromine water."],
+  ["Separation", "I want to find out if a green ink is a mixture of dyes.", "Do paper chromatography: a mixture separates into several spots", "I run a pure dye and a mixed ink on chromatography paper.", "The pure dye gives one spot and the mixed ink gives several spots", "Different dyes travel different distances up the paper."],
+  ["Separation", "I want to separate insoluble sand from a mixture of sand and water.", "Filter the mixture: the sand stays on the filter paper", "I pour a mixture of sand and water through filter paper.", "The sand stays on the filter paper and the water passes through", "Sand particles are too big to pass through the filter paper."],
+  ["Separation", "I want to get solid copper(II) sulfate crystals from copper(II) sulfate solution.", "Heat gently to evaporate some water, then leave to cool and crystallise", "I gently heat copper(II) sulfate solution to concentrate it, then leave it to cool.", "Blue crystals form as the solution cools", "A saturated hot solution cannot hold as much solute when cold."],
+  ["Separation", "I want to get pure water from salty water.", "Use simple distillation: the water boils off, condenses and is collected", "I heat salty water in a distillation flask with a condenser.", "Pure water collects in the receiver and salt stays behind in the flask", "Water boils off and is cooled back to a liquid in the condenser."],
+  ["Separation", "I want to separate ethanol and water, which have different boiling points.", "Use fractional distillation: the liquid with the lower boiling point distils first", "I heat a mixture of ethanol and water in a fractionating column.", "Ethanol, with the lower boiling point, distils first", "The fractionating column gives a better separation of liquids with different boiling points."],
+  ["Electrolysis", "I want to make copper at the cathode using copper(II) sulfate solution.", "Electrolyse copper(II) sulfate solution with carbon electrodes", "I pass a current through copper(II) sulfate solution using carbon electrodes.", "Pink-brown copper coats the cathode, oxygen bubbles at the anode and the blue colour fades", "Copper ions gain electrons at the cathode, and water loses electrons at the anode."],
+  ["Electrolysis", "I want to make hydrogen, chlorine and sodium hydroxide from brine.", "Electrolyse concentrated sodium chloride solution", "I pass a current through concentrated sodium chloride solution.", "Hydrogen forms at the cathode, chlorine forms at the anode and sodium hydroxide is left in solution", "Hydrogen ions are discharged instead of sodium ions."],
+  ["Electrolysis", "I want to split a molten salt, lead(II) bromide, into its elements.", "Electrolyse molten lead(II) bromide", "I pass a current through molten lead(II) bromide.", "Lead forms at the cathode and brown bromine vapour forms at the anode", "Metals form at the cathode and non-metals at the anode."],
+  ["Reactions", "I want to show that iron is more reactive than copper.", "Put an iron nail in copper(II) sulfate solution", "I place an iron nail in blue copper(II) sulfate solution.", "The nail becomes coated with brown copper and the solution turns pale green", "A more reactive metal displaces a less reactive metal from its salt."],
+  ["Reactions", "I want to show that copper(II) carbonate breaks down when heated.", "Heat it strongly and pass the gas into limewater", "I heat green copper(II) carbonate strongly and pass the gas into limewater.", "The green powder turns black and the limewater turns milky", "Copper(II) carbonate decomposes to copper(II) oxide and carbon dioxide."],
+  ["Reactions", "I want to show that both oxygen and water are needed for iron to rust.", "Compare nails in air and water, in dry air and in boiled water under oil", "I leave one nail in air and water, one in dry air and one in boiled water under a layer of oil.", "Only the nail in air and water rusts", "Rusting needs both oxygen and water."],
+  ["Reactions", "I want to make hydrogen in the lab.", "Add zinc to dilute sulfuric acid", "I add zinc granules to dilute sulfuric acid.", "Bubbles of gas form and the zinc dissolves; the gas gives a squeaky pop with a lit splint", "Zinc displaces hydrogen from the acid.", ["The flame goes out with a squeaky pop", "Hold a lit splint at the open end of the tube: it goes out with a squeaky pop"]],
+  ["Group 1 and 7", "", "", "I drop a small piece of lithium into water.", "It fizzes steadily, floats and moves slowly on the surface", "Lithium is the least reactive of the first three alkali metals."],
+  ["Group 1 and 7", "", "", "I drop a small piece of sodium into water.", "It floats, fizzes quickly, melts into a ball and moves around on the surface", "Sodium reacts with water to make hydrogen and sodium hydroxide."],
+  ["Group 1 and 7", "", "", "I drop a small piece of potassium into water.", "It fizzes very fast and the hydrogen burns with a lilac flame", "Reactivity increases down Group 1."],
+  ["Group 1 and 7", "I want to show that chlorine is more reactive than bromine.", "Add chlorine water to potassium bromide solution", "I add chlorine water to potassium bromide solution.", "The solution turns orange as bromine is made", "A more reactive halogen displaces a less reactive halogen."],
+  ["Group 1 and 7", "I want to show that chlorine is more reactive than iodine.", "Add chlorine water to potassium iodide solution", "I add chlorine water to potassium iodide solution.", "The solution turns brown as iodine is made", "A more reactive halogen displaces a less reactive halogen."],
+  ["Rates and titration", "I want to measure how fast a reaction makes a gas.", "Collect the gas in a gas syringe and record its volume at regular times", "I react magnesium with dilute acid and record the gas volume every 10 seconds.", "The gas volume rises fastest at the start, then levels off when the reaction stops", "The reaction slows as the reactants are used up."],
+  ["Rates and titration", "I want to find exactly how much acid neutralises an alkali.", "Do a titration with a burette and an indicator until the colour changes", "I add acid from a burette to alkali with phenolphthalein until it just changes.", "The pink alkali turns colourless at the end-point", "The indicator changes colour when the acid has exactly neutralised the alkali."],
+  ["Rates and titration", "I want to make pure dry copper(II) sulfate crystals from copper(II) oxide.", "Add excess copper(II) oxide to warm dilute sulfuric acid, filter, then crystallise", "I add black copper(II) oxide to warm dilute sulfuric acid until no more dissolves.", "The black solid dissolves to give a blue solution and the excess black solid is filtered off", "An excess of an insoluble base makes sure all the acid is used up."],
+  ["Rates and titration", "I want to make an insoluble salt, lead(II) iodide.", "Mix lead(II) nitrate solution and potassium iodide solution, then filter", "I mix colourless lead(II) nitrate and potassium iodide solutions.", "A bright yellow precipitate of lead(II) iodide forms", "Precipitation makes an insoluble salt from two soluble salts."]
+]);
+
+const CHEM_ALEVEL = chemRows([
+  ["Gas tests", "I made a choking gas by adding acid to a sulfite. How can I check that it is sulfur dioxide?", "Hold paper dipped in acidified potassium manganate(VII) in the gas: it turns from purple to colourless", "I hold paper dipped in acidified potassium manganate(VII) in sulfur dioxide.", "The purple paper turns colourless", "Sulfur dioxide reduces manganate(VII) ions to manganese(II) ions."],
+  ["Gas tests", "Bubbles of a gas formed when I added acid to a carbonate. How can I check that it is carbon dioxide?", "Bubble the gas through limewater: it turns milky", "I bubble carbon dioxide through limewater.", "The limewater turns milky", "Calcium carbonate is formed as a white precipitate.", ["Add sodium carbonate: it fizzes and the gas turns limewater milky"]],
+  ["Gas tests", "A pungent gas came off when I warmed an ammonium salt with aqueous sodium hydroxide. How can I check that it is ammonia?", "Hold damp red litmus paper in the gas: it turns blue", "I hold damp red litmus paper in ammonia gas.", "The red litmus paper turns blue", "Ammonia is an alkaline gas."],
+  ["Metal ions", "A solution might contain barium ions. How can I check?", "Add dilute sulfuric acid: a white precipitate forms", "I add dilute sulfuric acid to a solution of barium ions.", "A white precipitate of barium sulfate forms", "Barium sulfate is insoluble."],
+  ["Metal ions", "A solid might contain calcium ions. How can I check using a flame?", "Do a flame test: a brick-red flame", "I put a calcium compound into a flame.", "A brick-red flame", "Excited electrons give out light of a particular colour when they fall back."],
+  ["Metal ions", "A pale blue solution might contain copper(II) ions. How can I check using aqueous sodium hydroxide?", "Add aqueous sodium hydroxide: a pale blue precipitate forms that does not dissolve in excess", "I add aqueous sodium hydroxide, then excess, to a solution of copper(II) ions.", "A pale blue precipitate forms and does not dissolve in excess", "The precipitate is copper(II) hydroxide."],
+  ["Metal ions", "A pale blue solution might contain copper(II) ions. I want to see the colour of the complex ion formed with excess aqueous ammonia.", "Add aqueous ammonia, then excess: a pale blue precipitate forms that dissolves to give a deep blue solution", "I add aqueous ammonia, then excess, to a solution of copper(II) ions.", "A pale blue precipitate forms, then dissolves to give a deep blue solution", "Ammonia replaces water ligands to make the deep blue [Cu(NH3)4(H2O)2]2+ complex ion."],
+  ["Metal ions", "A pale green solution might contain iron(II) ions. How can I check using aqueous sodium hydroxide?", "Add aqueous sodium hydroxide: a green precipitate forms that turns brown on standing in air", "I add aqueous sodium hydroxide to a solution of iron(II) ions and leave it in air.", "A green precipitate forms and slowly turns brown in air", "Iron(II) hydroxide is oxidised to iron(III) hydroxide by oxygen."],
+  ["Metal ions", "A yellow-brown solution might contain iron(III) ions. How can I check using aqueous sodium hydroxide?", "Add aqueous sodium hydroxide: a red-brown precipitate forms", "I add aqueous sodium hydroxide to a solution of iron(III) ions.", "A red-brown precipitate of iron(III) hydroxide forms", "Iron(III) hydroxide is insoluble in excess alkali."],
+  ["Metal ions", "A green solution might contain chromium(III) ions. How can I check using aqueous sodium hydroxide?", "Add aqueous sodium hydroxide, then excess: a green precipitate forms that dissolves to give a dark green solution", "I add aqueous sodium hydroxide, then excess, to a solution of chromium(III) ions.", "A green precipitate forms, then dissolves in excess to give a dark green solution", "Chromium(III) hydroxide is amphoteric."],
+  ["Metal ions", "A colourless solution might contain magnesium ions. How can I check using aqueous sodium hydroxide?", "Add aqueous sodium hydroxide: a white precipitate forms that does not dissolve in excess", "I add aqueous sodium hydroxide, then excess, to a solution of magnesium ions.", "A white precipitate forms and does not dissolve in excess", "Magnesium hydroxide is insoluble and is not amphoteric."],
+  ["Metal ions", "A colourless solution might contain aluminium ions. How can I check using aqueous sodium hydroxide?", "Add aqueous sodium hydroxide: a white precipitate forms that dissolves in excess to give a colourless solution", "I add aqueous sodium hydroxide, then excess, to a solution of aluminium ions.", "A white precipitate forms, then dissolves in excess to give a colourless solution", "Aluminium hydroxide is amphoteric, so it dissolves in excess alkali."],
+  ["Halide ions", "A white precipitate formed when I added acidified silver nitrate. I want to confirm it is silver chloride.", "Add dilute aqueous ammonia: the white precipitate dissolves", "I add dilute aqueous ammonia to a white precipitate of silver chloride.", "The white precipitate dissolves", "Silver chloride forms a soluble complex with dilute ammonia."],
+  ["Halide ions", "A cream precipitate formed when I added acidified silver nitrate. I want to confirm it is silver bromide.", "Add concentrated aqueous ammonia: the cream precipitate dissolves (it does not dissolve in dilute ammonia)", "I add dilute and then concentrated aqueous ammonia to a cream precipitate of silver bromide.", "It stays in dilute ammonia but dissolves in concentrated ammonia", "Silver bromide is less soluble than silver chloride."],
+  ["Halide ions", "A yellow precipitate formed when I added acidified silver nitrate. I want to confirm it is silver iodide.", "Add concentrated aqueous ammonia: the yellow precipitate does not dissolve", "I add concentrated aqueous ammonia to a yellow precipitate of silver iodide.", "The yellow precipitate does not dissolve", "Silver iodide is too insoluble to form a complex with ammonia."],
+  ["Organic tests", "I want to show that a compound is an alkene.", "Shake with bromine water: the orange colour disappears", "I shake an alkene with orange bromine water.", "The bromine water turns colourless", "Bromine adds across the C=C double bond."],
+  ["Organic tests", "I want to show that an alcohol is primary or secondary and not tertiary.", "Warm with acidified potassium dichromate(VII): the orange solution turns green", "I warm propan-2-ol with acidified potassium dichromate(VII).", "The orange solution turns green", "Primary and secondary alcohols are oxidised, so chromium(VI) is reduced to chromium(III)."],
+  ["Organic tests", "I want to show that an alcohol is tertiary.", "Warm with acidified potassium dichromate(VII): the solution stays orange", "I warm 2-methylpropan-2-ol with acidified potassium dichromate(VII).", "The solution stays orange", "Tertiary alcohols are not oxidised by acidified dichromate(VI)."],
+  ["Organic tests", "I want to tell propanal from propanone using a silver compound.", "Warm with Tollens' reagent: a silver mirror forms with propanal only", "I warm propanal with Tollens' reagent.", "A silver mirror forms on the inside of the tube", "Aldehydes reduce silver ions to silver, but ketones do not.", ["Warm with Fehling's solution: a brick-red precipitate forms with propanal only"]],
+  ["Organic tests", "I want to tell propanal from propanone using a blue copper reagent.", "Warm with Fehling's solution: a brick-red precipitate forms with propanal only", "I warm propanal with Fehling's solution.", "The blue solution gives a brick-red precipitate", "Aldehydes reduce copper(II) ions to copper(I) oxide, but ketones do not.", ["Warm with Tollens' reagent: a silver mirror forms with propanal only"]],
+  ["Organic tests", "I want to show that an unknown compound contains a carbonyl group (an aldehyde or a ketone).", "Add 2,4-dinitrophenylhydrazine: an orange precipitate forms", "I add 2,4-dinitrophenylhydrazine to propanone.", "An orange precipitate forms", "It forms an orange solid by a condensation reaction with the C=O group."],
+  ["Organic tests", "I want to show that a compound is a carboxylic acid.", "Add sodium carbonate: it fizzes and the gas turns limewater milky", "I add ethanoic acid to sodium carbonate solution and pass the gas into limewater.", "It fizzes and the limewater turns milky", "Carboxylic acids are strong enough to release carbon dioxide from carbonates.", ["Bubble the gas through limewater: it turns milky"]],
+  ["Organic tests", "I want to show that a compound contains a CH3CO– or CH3CH(OH)– group.", "Warm with iodine and aqueous sodium hydroxide: a pale yellow precipitate forms", "I warm propanone with iodine and aqueous sodium hydroxide.", "A pale yellow precipitate of triiodomethane forms, with an antiseptic smell", "This is the triiodomethane (iodoform) test."],
+  ["Organic tests", "I want to show that an aromatic compound is a phenol, using bromine water.", "Add bromine water: the orange colour disappears and a white precipitate forms", "I add bromine water to a solution of phenol.", "The bromine water is decolourised and a white precipitate forms", "The ring is activated, so it reacts with bromine at room temperature to make 2,4,6-tribromophenol."],
+  ["Organic tests", "I want to show that a compound is a phenol, using a neutral iron(III) solution.", "Add neutral iron(III) chloride solution: a purple colour forms", "I add neutral iron(III) chloride solution to phenol.", "A purple (violet) colour forms", "Phenols form a coloured complex with iron(III) ions."],
+  ["Organic tests", "I want to show that a halogenoalkane contains bromine.", "Warm with aqueous sodium hydroxide, acidify with nitric acid, then add silver nitrate: a cream precipitate forms", "I hydrolyse bromoethane, acidify with nitric acid and add silver nitrate.", "A cream precipitate of silver bromide forms", "Hydrolysis releases bromide ions, which give a cream precipitate with silver ions."],
+  ["Organic tests", "I want to compare how fast chloro-, bromo- and iodoalkanes hydrolyse.", "Warm each with aqueous silver nitrate in ethanol and time the precipitate", "I warm 1-chlorobutane, 1-bromobutane and 1-iodobutane with aqueous silver nitrate.", "The yellow precipitate forms first, then cream, and the white precipitate forms slowest", "The C–I bond is the weakest, so iodoalkanes hydrolyse fastest."],
+  ["Organic tests", "I want to make an ester from ethanol.", "Warm ethanol with ethanoic acid and a little concentrated sulfuric acid", "I warm ethanol with ethanoic acid and a few drops of concentrated sulfuric acid.", "A sweet, fruity smell of the ester is produced", "Esterification is reversible, and the acid is a catalyst."],
+  ["Organic tests", "I want to oxidise a primary alcohol all the way to a carboxylic acid.", "Heat under reflux with excess acidified potassium dichromate(VII)", "I heat ethanol under reflux with excess acidified potassium dichromate(VII).", "The orange solution turns green and ethanoic acid is formed", "Reflux stops the aldehyde from escaping before it is oxidised further."],
+  ["Organic tests", "I want to oxidise a primary alcohol only as far as the aldehyde.", "Warm with limited acidified potassium dichromate(VII) and distil off the product as it forms", "I warm ethanol gently with acidified potassium dichromate(VII) and distil the product out as it forms.", "The orange solution turns green and ethanal distils off", "Distilling the aldehyde out stops it being oxidised further."],
+  ["Redox and titrations", "I want to find the concentration of iron(II) ions using a purple solution that acts as its own indicator.", "Titrate with acidified potassium manganate(VII): the end-point is the first permanent pale pink", "I add acidified potassium manganate(VII) from a burette to iron(II) ions.", "The purple colour disappears as it is added; the end-point is the first permanent pale pink", "Manganate(VII) is reduced to colourless manganese(II) ions until the iron(II) is used up."],
+  ["Redox and titrations", "I want to find the amount of iodine using sodium thiosulfate, with starch as the indicator.", "Titrate with sodium thiosulfate, adding starch near the end: the blue-black colour disappears", "I titrate iodine with sodium thiosulfate and add starch when the colour is pale yellow.", "The blue-black colour of the iodine-starch complex disappears at the end-point", "Thiosulfate reduces iodine to colourless iodide ions."],
+  ["Redox and titrations", "I want to see the oxidation states of vanadium by reducing a yellow solution of vanadium(V).", "Add zinc to the acidified solution and watch the colour changes", "I add zinc to acidified yellow vanadate(V) solution.", "The colour changes from yellow to blue to green to violet", "Zinc reduces vanadium step by step from +5 to +4 to +3 to +2."],
+  ["Redox and titrations", "I want to choose an indicator to titrate ethanoic acid (a weak acid) with sodium hydroxide.", "Use phenolphthalein, which changes colour above pH 7", "", "", "The equivalence point of a weak acid with a strong base is above pH 7."],
+  ["Redox and titrations", "I want to choose an indicator to titrate ammonia (a weak base) with hydrochloric acid.", "Use methyl orange, which changes colour below pH 7", "", "", "The equivalence point of a strong acid with a weak base is below pH 7."],
+  ["Physical chemistry", "I want to measure the standard electrode potential of a zinc/copper cell.", "Connect the two half-cells with a salt bridge and a high-resistance voltmeter under standard conditions", "I connect a zinc half-cell and a copper half-cell with a salt bridge and a voltmeter.", "The voltmeter reads about 1.10 V", "A high-resistance voltmeter measures the e.m.f. without drawing a current."],
+  ["Physical chemistry", "I want to find how the rate of a reaction depends on concentration using a colour change.", "Do an iodine clock reaction and time how long until the blue-black colour appears", "I mix the reagents of an iodine clock reaction with starch and start a timer.", "After a delay the mixture suddenly turns blue-black", "Rate is proportional to 1/time for the same amount of reaction."],
+  ["Physical chemistry", "I want to find the enthalpy change of combustion of a fuel.", "Burn the fuel under a metal can of water and measure the temperature rise", "I burn ethanol under a copper can of water and record the temperature change and the mass of fuel used.", "The water temperature rises; q = mcΔT gives the heat released", "Some heat is lost, so the value is less exothermic than the data-book value."],
+  ["Physical chemistry", "I want to identify amino acids in a mixture using thin-layer chromatography.", "Run a TLC plate, develop the spots and calculate the Rf values", "I run a mixture of amino acids on a TLC plate and develop it.", "Separate spots appear, and Rf = distance moved by the spot ÷ distance moved by the solvent front", "Compounds with different Rf values have different affinities for the stationary and mobile phases."],
+  ["Physical chemistry", "I want to compare the thermal stability of magnesium carbonate and barium carbonate.", "Heat equal amounts and time how long until the gas turns limewater milky", "I heat magnesium carbonate and barium carbonate and pass the gas into limewater.", "Magnesium carbonate decomposes faster; the limewater turns milky sooner", "Thermal stability of Group 2 carbonates increases down the group."]
+]);
+
+const CHEM_AP = chemRows([
+  ["Qualitative tests", "I want to identify a metal using a flame test. The flame is bright yellow.", "", "I put a sodium compound into a flame.", "A bright yellow flame", "Excited electrons give out light of a certain wavelength when they drop to lower energy levels."],
+  ["Qualitative tests", "I want to identify a metal using a flame test. The flame is lilac (violet).", "", "I put a potassium compound into a flame.", "A lilac (violet) flame", "Each element has its own emission wavelengths."],
+  ["Qualitative tests", "I want to identify a metal using a flame test. The flame is blue-green.", "", "I put a copper compound into a flame.", "A blue-green flame", "Each element has its own emission wavelengths."],
+  ["Qualitative tests", "I collected a gas from zinc and acid. How can I show that it is hydrogen?", "Hold a burning splint at the opening: it makes a pop", "I hold a burning splint at the opening of a test tube of hydrogen.", "The gas burns with a pop", "Hydrogen reacts rapidly with oxygen."],
+  ["Qualitative tests", "I want to show that a solution contains chloride ions.", "Add silver nitrate solution: a white precipitate forms", "I add silver nitrate to a solution of sodium chloride.", "A white precipitate of silver chloride forms", "AgCl is insoluble.", ["Add lead(II) nitrate solution: a white precipitate forms"]],
+  ["Qualitative tests", "I want to show that a solution contains iodide ions.", "Add lead(II) nitrate solution: a bright yellow precipitate forms", "I add lead(II) nitrate to a solution of potassium iodide.", "A bright yellow precipitate of lead(II) iodide forms", "PbI2 is insoluble."],
+  ["Qualitative tests", "I want to show that a solution contains sulfate ions.", "Add barium chloride solution: a white precipitate forms that does not dissolve in acid", "I add barium chloride to a solution of sodium sulfate.", "A white precipitate of barium sulfate forms", "BaSO4 is insoluble."],
+  ["Qualitative tests", "I want to show that a solution contains copper(II) ions.", "Add sodium hydroxide: a pale blue precipitate forms", "I add sodium hydroxide to a solution of copper(II) sulfate.", "A pale blue precipitate of copper(II) hydroxide forms", "Cu(OH)2 is insoluble."],
+  ["Qualitative tests", "I want to show that a solution contains iron(III) ions.", "Add sodium hydroxide: a rust-brown precipitate forms", "I add sodium hydroxide to a solution of iron(III) chloride.", "A rust-brown precipitate of iron(III) hydroxide forms", "Fe(OH)3 is insoluble."],
+  ["Acids and bases", "I want to find the concentration of an acid with a strong base using phenolphthalein.", "Titrate and stop at the first faint pink that lasts for 30 seconds", "I add sodium hydroxide from a burette to acid with phenolphthalein.", "The solution stays colourless until the end-point, then turns faint pink and stays pink", "One drop past the equivalence point makes the solution basic."],
+  ["Acids and bases", "I want to know the pH at the equivalence point of a strong acid titrated with a strong base.", "Use a pH meter and plot a titration curve", "I titrate hydrochloric acid with sodium hydroxide and record the pH.", "The pH rises steeply and is about 7 at the equivalence point", "The salt formed does not change the pH of water."],
+  ["Acids and bases", "I want to find the pKa of a weak acid from a titration curve.", "Read the pH at the half-equivalence point of the titration curve", "I titrate a weak acid with a strong base and find the pH at half the equivalence volume.", "The pH at the half-equivalence point equals the pKa", "At half-equivalence [HA] = [A–], so pH = pKa."],
+  ["Acids and bases", "I want to show that a solution is a buffer.", "Add a small amount of strong acid and compare the pH change with water", "I add a few drops of hydrochloric acid to an ethanoic acid/ethanoate buffer and to pure water.", "The buffer's pH changes only slightly, but the water's pH drops a lot", "The conjugate base neutralises the added acid."],
+  ["Equilibrium", "I want to show that a reaction is at equilibrium and shifts with temperature, using a pink cobalt(II) solution.", "Heat and cool the [Co(H2O)6]2+ / [CoCl4]2– mixture and watch the colour", "I heat a pink cobalt(II) chloride solution containing chloride ions, then cool it in ice.", "It turns blue when heated and back to pink when cooled", "The forward reaction to the blue complex is endothermic."],
+  ["Equilibrium", "I want to see Le Chatelier's principle in the iron(III) thiocyanate system.", "Add more iron(III) ions to the red equilibrium mixture", "I add more Fe3+ to a red mixture of Fe3+, SCN– and FeSCN2+.", "The solution becomes a deeper red", "The equilibrium shifts to the right to use up the extra Fe3+."],
+  ["Equilibrium", "I want to see the effect of removing a product on an equilibrium.", "Add silver ions to the iron(III) thiocyanate mixture", "I add silver nitrate to a red mixture of Fe3+, SCN– and FeSCN2+.", "The red colour becomes paler", "Silver ions remove SCN– as a precipitate, so the equilibrium shifts left."],
+  ["Energy changes", "I want to find the enthalpy change of a reaction in solution.", "Mix the solutions in a coffee-cup calorimeter and record the temperature change", "I mix hydrochloric acid and sodium hydroxide in a coffee-cup calorimeter.", "The temperature rises, and q = mcΔT gives the heat released", "Neutralisation is exothermic."],
+  ["Energy changes", "I want to find the percentage of water in a hydrate.", "Heat the hydrate in a crucible to constant mass and find the mass lost", "I heat blue copper(II) sulfate pentahydrate in a crucible until the mass stops changing.", "The blue crystals turn white and lose about 36% of their mass", "The mass lost is the water of crystallisation."],
+  ["Energy changes", "I want to measure the effect of a solute on the freezing point of water.", "Record cooling curves for pure water and for a solution", "I cool pure water and a salt solution and record the temperature over time.", "The solution freezes at a lower temperature than pure water", "ΔTf = i·Kf·m, a colligative property."],
+  ["Spectroscopy and kinetics", "I want to find the concentration of a coloured solution using a spectrophotometer.", "Measure absorbance at λmax for standards, plot a calibration curve and read the unknown", "I measure the absorbance of several known concentrations of a coloured solution.", "A straight line through the origin: absorbance is proportional to concentration", "Beer–Lambert law: A = εbc."],
+  ["Spectroscopy and kinetics", "I want to find out if a reaction is first order in a reactant.", "Plot ln[A] against time: a straight line shows first order", "I follow the concentration of a reactant over time and plot ln[A] against time.", "A straight line with a negative slope equal to –k", "For a first-order reaction ln[A] = ln[A]0 – kt."],
+  ["Spectroscopy and kinetics", "I want to find the order of a reaction using initial rates.", "Change one concentration at a time and compare the initial rates", "I double the concentration of reactant A, keeping B constant, and the initial rate quadruples.", "The reaction is second order in A", "Rate ∝ [A]2 when doubling gives four times the rate."],
+  ["Electrochemistry", "I want to measure the voltage of a zinc/copper galvanic cell.", "Connect the half-cells with a salt bridge and a voltmeter", "I connect a Zn/Zn2+ half-cell and a Cu/Cu2+ half-cell with a salt bridge.", "The voltmeter reads about +1.10 V; zinc is the anode and loses mass, copper is the cathode and gains mass", "Oxidation happens at the anode and reduction at the cathode."],
+  ["Electrochemistry", "I want to find how much copper is plated during electrolysis.", "Use m = (I × t × M) ÷ (n × F) with the current and time", "I pass 2.00 A through copper(II) sulfate solution for 10 minutes.", "About 0.40 g of copper plates onto the cathode", "Moles of electrons = It/F, and Cu2+ needs 2 electrons."],
+  ["Gases and separation", "I want to find the moles of hydrogen made by magnesium and acid, collecting over water.", "Record the volume, temperature and pressure, and subtract the water vapor pressure", "I collect hydrogen over water and read the barometric pressure.", "The pressure of dry hydrogen is the barometric pressure minus the water's vapor pressure", "Dalton's law of partial pressures."],
+  ["Gases and separation", "I want to show that pressure and volume are inversely related.", "Use a gas syringe connected to a pressure sensor at constant temperature", "I halve the volume of a gas in a syringe at constant temperature.", "The pressure doubles", "Boyle's law: PV = constant."],
+  ["Gases and separation", "I want to separate the dyes in a black ink.", "Do paper chromatography and calculate the Rf values", "I run a black ink on chromatography paper.", "Different dyes separate; Rf = distance moved by the spot ÷ distance moved by the solvent front", "Dyes that are more attracted to the mobile phase travel further."],
+  ["Gases and separation", "I want to separate two liquids with different boiling points.", "Do distillation and collect the fraction that boils first", "I heat a mixture of two liquids and watch the thermometer.", "The lower-boiling liquid distils first at a steady temperature", "The liquids have different boiling points."],
+  ["Synthesis", "I want to check the purity of my aspirin for leftover salicylic acid.", "Add iron(III) chloride: a purple colour shows salicylic acid is still present", "I add iron(III) chloride to my aspirin product.", "A purple colour forms if salicylic acid is still there", "Salicylic acid has a phenol group, which makes a purple complex with iron(III) ions."]
+]);
+
 const GAME_COURSES = [
   { id: "igcse", label: "IGCSE Biology", blurb: "Diseases from IGCSE Biology: infections, deficiencies, smoking, diabetes and inherited disorders.", dx: DX_IGCSE },
   { id: "alevel", label: "A Level Biology", blurb: "A Level diseases, with the biology behind them: toxins, retroviruses, prions and genetics.", dx: DX_ALEVEL },
-  { id: "ap", label: "AP Biology", blurb: "Diseases and disorders AP Biology uses as examples: genetics, chromosomes, cell signalling and viruses.", dx: DX_AP }
+  { id: "ap", label: "AP Biology", blurb: "Diseases and disorders AP Biology uses as examples: genetics, chromosomes, cell signalling and viruses.", dx: DX_AP },
+  { id: "chem-igcse", kind: "lab", label: "IGCSE Chemistry", blurb: "Gas, ion and organic tests, separation methods, electrolysis and reactions.", items: CHEM_IGCSE },
+  { id: "chem-alevel", kind: "lab", label: "A Level Chemistry", blurb: "Organic and inorganic tests, redox titrations, transition metals and practical methods.", items: CHEM_ALEVEL },
+  { id: "chem-ap", kind: "lab", label: "AP Chemistry", blurb: "Qualitative tests, titrations, equilibrium, calorimetry, spectroscopy and electrochemistry labs.", items: CHEM_AP }
 ];
 [DX_IGCSE, DX_ALEVEL, DX_AP].forEach((list) => list.forEach((d) => { d.syms = d.sym.map((t) => ({ t: t.replace(/\*$/, ""), g: t.endsWith("*") })); }));
 const GM_ROUNDS = 8;
@@ -5078,7 +5234,7 @@ function gmBuildRound(mode, d, pool) {
   return { options: gmShuffle([...trueOnes.map((t) => ({ t, ok: true })), ...fake.map((t) => ({ t, ok: false }))]) };
 }
 
-function GmPerson({ skin, shirt, hair, mood, doctor }) {
+function GmPerson({ skin, shirt, hair, mood, doctor, lab }) {
   const face = mood === "happy" ? "M-7 -139 q7 7 14 0" : mood === "sad" ? "M-7 -134 q7 -6 14 0" : mood === "sick" ? "M-7 -135 q3.5 -3 7 0 t7 0" : "M-6 -136 h12";
   return (
     <g>
@@ -5086,13 +5242,15 @@ function GmPerson({ skin, shirt, hair, mood, doctor }) {
       <g className="gm-leg gm-leg-b" style={{ transformBox: "fill-box", transformOrigin: "50% 0%" }}><rect x="3" y="-48" width="12" height="46" rx="5" fill={doctor ? "#3B4A66" : "#47526B"} /><rect x="1" y="-6" width="18" height="8" rx="4" fill="#222" /></g>
       <g className="gm-arm gm-arm-a" style={{ transformBox: "fill-box", transformOrigin: "50% 0%" }}><rect x="-33" y="-108" width="11" height="48" rx="5" fill={doctor ? "#FFFFFF" : shirt} /><circle cx="-27.5" cy="-58" r="6" fill={skin} /></g>
       <g className="gm-arm gm-arm-b" style={{ transformBox: "fill-box", transformOrigin: "50% 0%" }}><rect x="22" y="-108" width="11" height="48" rx="5" fill={doctor ? "#FFFFFF" : shirt} /><circle cx="27.5" cy="-58" r="6" fill={skin} /></g>
-      <rect x="-24" y="-116" width="48" height="72" rx="12" fill={doctor ? "#FFFFFF" : shirt} stroke={doctor ? "#D5DCE6" : "none"} />
+      <rect x="-24" y="-116" width="48" height="72" rx="12" fill={doctor ? "#FFFFFF" : shirt} stroke={doctor || lab ? "#D5DCE6" : "none"} />
+      {lab && <><rect x="6" y="-92" width="13" height="15" rx="2" fill="none" stroke="#C3CCD8" strokeWidth="2" /><path d="M-6 -116 l6 14 l6 -14" fill="none" stroke="#D5DCE6" strokeWidth="2.5" /></>}
       {doctor && <path d="M-9 -112 q9 22 18 0" fill="none" stroke="#6C7A92" strokeWidth="3" strokeLinecap="round" />}
       {doctor && <circle cx="0" cy="-86" r="4.5" fill="#6C7A92" />}
       <rect x="-5" y="-139" width="10" height="9" fill={skin} />
       <circle cx="0" cy="-146" r="21" fill={skin} />
       <path d={`M-22 -148 q2 -24 22 -24 q20 0 22 24 q-8 -12 -22 -12 q-14 0 -22 12z`} fill={hair} />
       <circle cx="-7" cy="-147" r="2.4" fill="#222" /><circle cx="7" cy="-147" r="2.4" fill="#222" />
+      {lab && <><rect x="-16" y="-154" width="32" height="13" rx="6.5" fill="rgba(120,200,255,0.35)" stroke="#2D6CDF" strokeWidth="2.4" /><path d="M-16 -148 h-5 M16 -148 h5" stroke="#2D6CDF" strokeWidth="2.4" strokeLinecap="round" /></>}
       <path d={face} fill="none" stroke="#222" strokeWidth="2.2" strokeLinecap="round" />
       {mood === "sick" && <><path d="M17 -158 q4 7 0 10 q-4 -3 0 -10z" fill="#7CC3F0" className="gm-sweat" /><circle cx="-13" cy="-141" r="4" fill="#9CCB7A" opacity="0.5" /><circle cx="13" cy="-141" r="4" fill="#9CCB7A" opacity="0.5" /></>}
     </g>
@@ -5127,7 +5285,7 @@ function GameModeView() {
   const [best, setBest] = useLocalState("preplist:gameBest", {});
   const timer = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const pool = course ? course.dx : [];
+  const pool = course && course.dx ? course.dx : [];
   const d = queue[idx];
   const weakIds = useMemo(() => (course ? gmReadWeak(course.id) : []), [course, weakTick, screen]);
   const bestHere = (course && best && best[course.id]) || 0;
@@ -5190,23 +5348,31 @@ function GameModeView() {
   }
   const togglePick = (t) => { if (phase === "ask") setPicked((p) => (p.includes(t) ? p.filter((x) => x !== t) : [...p, t])); };
 
+  if (course && course.kind === "lab") return <LabGameView course={course} onBack={() => setCourse(null)} />;
   if (!course) {
+    const sections = [["Biology", "Hospital Rush: diagnose patients to learn the diseases.", GAME_COURSES.filter((c) => c.kind !== "lab")], ["Chemistry", "Lab Rush: pick the right test or predict the result, and set off the experiments.", GAME_COURSES.filter((c) => c.kind === "lab")]];
     return (
       <div>
         <div className="pp-serif" style={{ fontSize: 26, fontWeight: 700 }}>Game Mode</div>
-        <div className="pp-sub" style={{ margin: "4px 0 16px", fontSize: 14 }}>Pick your course, then diagnose patients to learn the diseases.</div>
-        <div className="pp-home-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>
-          {GAME_COURSES.map((c) => (
-            <button key={c.id} className="pp-card pp-tile" onClick={() => { setCourse(c); setScreen("menu"); }}>
-              <span className="pp-tile-ic"><Sparkles size={20} /></span>
-              <span>
-                <span style={{ display: "block", fontSize: 16, fontWeight: 700 }}>{c.label}</span>
-                <span className="pp-sub" style={{ display: "block", fontSize: 12.5, marginTop: 3 }}>{c.blurb}</span>
-                <span className="pp-sub" style={{ display: "block", fontSize: 12, marginTop: 6 }}>{c.dx.length} diseases</span>
-              </span>
-            </button>
-          ))}
-        </div>
+        <div className="pp-sub" style={{ margin: "4px 0 6px", fontSize: 14 }}>Pick your subject and course.</div>
+        {sections.map(([title, sub, list]) => (
+          <div key={title} style={{ marginTop: 18 }}>
+            <div className="pp-h">{title}</div>
+            <div className="pp-sub" style={{ margin: "2px 0 10px", fontSize: 13 }}>{sub}</div>
+            <div className="pp-home-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>
+              {list.map((c) => (
+                <button key={c.id} className="pp-card pp-tile" onClick={() => { setCourse(c); setScreen("menu"); }}>
+                  <span className="pp-tile-ic"><Sparkles size={20} /></span>
+                  <span>
+                    <span style={{ display: "block", fontSize: 16, fontWeight: 700 }}>{c.label}</span>
+                    <span className="pp-sub" style={{ display: "block", fontSize: 12.5, marginTop: 3 }}>{c.blurb}</span>
+                    <span className="pp-sub" style={{ display: "block", fontSize: 12, marginTop: 6 }}>{c.kind === "lab" ? `${c.items.length} experiments and tests` : `${c.dx.length} diseases`}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
     );
   }
@@ -5362,6 +5528,256 @@ function GameModeView() {
   );
 }
 
+function chemBuildRound(mode, it, pool) {
+  const field = mode === "test" ? "method" : "result";
+  const correct = it[field];
+  const nrm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const nc = nrm(correct);
+  const bad = new Set([correct, ...(it.no || [])].map(nrm));
+  const okOther = (o) => {
+    if (o.id === it.id || !o[field]) return false;
+    const t = nrm(o[field]);
+    if (bad.has(t) || t.includes(nc) || nc.includes(t)) return false;
+    if ((o.no || []).map(nrm).includes(nc)) return false;
+    return true;
+  };
+  const same = gmShuffle(pool.filter((o) => o.g === it.g && okOther(o)));
+  const rest = gmShuffle(pool.filter((o) => o.g !== it.g && okOther(o)));
+  const picked = [];
+  for (const o of [...same.slice(0, 3), ...rest, ...same.slice(3)]) {
+    if (picked.length >= 3) break;
+    if (picked.some((p) => nrm(p[field]) === nrm(o[field]))) continue;
+    picked.push(o);
+  }
+  return {
+    prompt: mode === "test" ? it.goal : it.act,
+    options: gmShuffle([{ t: correct, ok: true }, ...picked.map((o) => ({ t: o[field], ok: false }))])
+  };
+}
+
+function LabScene({ phase, result, idx, look, mood, patientClass }) {
+  const liquid = ["#6FD3A5", "#F2B134", "#8E7CF0", "#E5609A", "#4FB3E8"][idx % 5];
+  const boomColors = ["#FFD23F", "#FF7A3D", "#E5484D", "#6FD3F2", "#9B7ED9", "#7CE07A"];
+  const parts = Array.from({ length: 18 }, (_, i) => { const a = (i / 18) * Math.PI * 2; const r = 46 + (i % 3) * 22; return { dx: Math.round(Math.cos(a) * r), dy: Math.round(Math.sin(a) * r) - 14, c: boomColors[i % boomColors.length], r: 3 + (i % 3) * 1.6 }; });
+  const win = phase === "result" && result;
+  return (
+    <svg viewBox="0 0 640 270" style={{ display: "block", width: "100%", height: "auto" }} role="img" aria-label="A chemistry lab with a scientist at a lab bench">
+      <rect width="640" height="270" fill="#E8EFF5" />
+      <rect y="190" width="640" height="80" fill="#C5D1DA" />
+      <rect y="186" width="640" height="6" fill="#AEBDC9" />
+      <g transform="translate(24 28)">
+        <rect width="150" height="92" rx="6" fill="#fff" stroke="#A7B8C4" strokeWidth="3" />
+        {Array.from({ length: 50 }, (_, i) => <rect key={i} x={8 + (i % 10) * 13.4} y={10 + Math.floor(i / 10) * 15} width="11" height="12.5" rx="2" fill={["#F6C5C5", "#C9E6D3", "#C7DDF2", "#F3E3B3", "#D9CBF0"][(i * 3 + Math.floor(i / 10)) % 5]} />)}
+      </g>
+      <rect x="200" y="100" width="190" height="6" rx="3" fill="#A58B6A" />
+      {[["#4FB3E8", 212], ["#E5609A", 244], ["#F2B134", 276], ["#6FD3A5", 308], ["#9B7ED9", 340]].map(([c, x], i) => <g key={i}><rect x={x} y={72} width="20" height="28" rx="5" fill={c} opacity="0.9" /><rect x={x + 5} y={64} width="10" height="9" rx="2" fill="#5D6B78" /></g>)}
+      <rect x="440" y="30" width="170" height="86" rx="6" fill="#DDEFFA" stroke="#A7B8C4" strokeWidth="4" /><path d="M525 30v86M440 73h170" stroke="#A7B8C4" strokeWidth="3" />
+      <rect x="318" y="168" width="316" height="22" rx="4" fill="#5E7486" />
+      <rect x="326" y="190" width="300" height="50" fill="#8CA0B0" /><path d="M476 190v50" stroke="#728A9B" strokeWidth="3" />
+      <g transform="translate(350 168)">
+        <ellipse cx="0" cy="0" rx="14" ry="3.5" fill="#556675" /><rect x="-3" y="-34" width="6" height="34" fill="#7C8C99" />
+        <g style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }} className="gm-breathe"><path d="M0 -34 q-9 -12 0 -26 q3 8 9 12 q3 8 -9 14z" fill="#FF8A1F" /><path d="M0 -36 q-4 -6 0 -14 q3 5 5 8 q1 4 -5 6z" fill="#FFE27A" /></g>
+      </g>
+      <g transform="translate(398 168)">
+        <rect x="0" y="-34" width="64" height="34" rx="3" fill="#9FB4C4" opacity="0.6" />
+        {[6, 26, 46].map((x, i) => <g key={i}><rect x={x} y="-46" width="12" height="40" rx="5" fill="#EAF6FF" stroke="#7F98AB" strokeWidth="1.5" /><rect x={x + 1.5} y={-26 + i * 3} width="9" height={20 - i * 3} rx="4" fill={["#4FB3E8", "#E5609A", "#F2B134"][i]} /></g>)}
+      </g>
+      <g transform="translate(520 168)">
+        <path d="M-8 -52 h16 v16 l22 36 h-60 l22 -36z" fill="#EAF6FF" stroke="#7F98AB" strokeWidth="2.5" strokeLinejoin="round" />
+        <path d="M-17 -20 h34 l9 18 h-52z" fill={liquid} opacity="0.9" />
+        {[[-8, 0], [4, 0.5], [-1, 1], [10, 1.5]].map(([x, d], i) => <circle key={i} className="lab-bubble" style={{ animationDelay: `${d}s` }} cx={x} cy={-10} r={2.4} fill="#fff" opacity="0.85" />)}
+      </g>
+      <g transform="translate(588 168)"><rect x="-14" y="-34" width="28" height="34" rx="4" fill="#EAF6FF" stroke="#7F98AB" strokeWidth="2" /><rect x="-12" y="-18" width="24" height="16" rx="3" fill="#7CE07A" opacity="0.85" /></g>
+      <ellipse cx="220" cy="236" rx="34" ry="6" fill="rgba(0,0,0,0.12)" />
+      <g transform="translate(220 236)"><g className={patientClass} key={`${idx}-${phase === "walking" ? "w" : "x"}`}><GmPerson skin={look.skin} shirt="#FFFFFF" hair={look.hair} mood={mood} lab /></g></g>
+      {win && result.ok && (
+        <g key={`boom-${idx}`} transform="translate(520 128)">
+          <circle className="lab-flash" r="30" fill="#FFE27A" />
+          {parts.map((p, i) => <circle key={i} className="lab-p" r={p.r} fill={p.c} style={{ "--dx": `${p.dx}px`, "--dy": `${p.dy}px`, animationDelay: `${(i % 4) * 0.03}s` }} />)}
+        </g>
+      )}
+      {win && !result.ok && (
+        <g key={`smoke-${idx}`} transform="translate(520 120)">
+          {[[-14, 0], [10, 0.15], [-2, 0.3], [18, 0.45]].map(([x, d], i) => <circle key={i} className="lab-smoke" cx={x} cy={0} r={13} fill="#7B8794" style={{ animationDelay: `${d}s` }} />)}
+        </g>
+      )}
+    </svg>
+  );
+}
+
+function LabGameView({ course, onBack }) {
+  const reduced = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const pool = course.items;
+  const [screen, setScreen] = useState("menu");
+  const [mode, setMode] = useState("test");
+  const [queue, setQueue] = useState([]);
+  const [idx, setIdx] = useState(0);
+  const [lives, setLives] = useState(3);
+  const [score, setScore] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [phase, setPhase] = useState("walking");
+  const [round, setRound] = useState(null);
+  const [look, setLook] = useState({ skin: GM_SKIN[0], hair: GM_HAIR[0] });
+  const [chosen, setChosen] = useState(-1);
+  const [result, setResult] = useState(null);
+  const [review, setReview] = useState([]);
+  const [rightCount, setRightCount] = useState(0);
+  const [weakTick, setWeakTick] = useState(0);
+  const [best, setBest] = useLocalState("preplist:gameBest", {});
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const it = queue[idx];
+  const weakIds = useMemo(() => gmReadWeak(course.id), [course.id, weakTick, screen]);
+  const bestHere = (best && best[course.id]) || 0;
+  const eligible = (m) => pool.filter((x) => (m === "test" ? x.method : x.result));
+
+  function begin(i, q, m) {
+    setIdx(i); setRound(chemBuildRound(m, q[i], pool)); setResult(null); setChosen(-1);
+    setLook({ skin: gmPick(GM_SKIN), hair: gmPick(GM_HAIR) });
+    setPhase("walking");
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setPhase("ask"), reduced ? 300 : 2000);
+  }
+  function start(m, onlyWeak) {
+    const list = eligible(m);
+    const n = Math.min(GM_ROUNDS, list.length);
+    let q;
+    if (onlyWeak) {
+      const weak = gmShuffle(list.filter((x) => weakIds.includes(x.id)));
+      q = [...weak, ...gmShuffle(list.filter((x) => !weakIds.includes(x.id)))].slice(0, Math.max(Math.min(weak.length, n), Math.min(4, n)));
+    } else q = gmShuffle(list).slice(0, n);
+    setMode(m); setQueue(q); setLives(3); setScore(0); setStreak(0); setReview([]); setRightCount(0); setScreen("play");
+    begin(0, q, m);
+  }
+  function markWeak(id, bad) {
+    const cur = gmReadWeak(course.id);
+    gmWriteWeak(course.id, bad ? (cur.includes(id) ? cur : [...cur, id]) : cur.filter((x) => x !== id));
+    setWeakTick((t) => t + 1);
+  }
+  function answer(i) {
+    if (phase !== "ask") return;
+    const ok = round.options[i].ok;
+    setChosen(i);
+    if (ok) { setScore((s) => s + 10 + Math.min(streak, 3) * 2); setStreak((s) => s + 1); setRightCount((c) => c + 1); }
+    else { setLives((l) => l - 1); setStreak(0); setReview((r) => [...r, { it, mode, picked: round.options[i].t }]); }
+    markWeak(it.id, !ok);
+    setResult({ ok, points: ok ? 10 + Math.min(streak, 3) * 2 : 0 });
+    setPhase("result");
+  }
+  function next() {
+    const over = lives <= 0 || idx + 1 >= queue.length;
+    setPhase("leaving");
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      if (over) { setScreen("over"); setBest((b) => ({ ...(b || {}), [course.id]: Math.max((b && b[course.id]) || 0, score) })); }
+      else begin(idx + 1, queue, mode);
+    }, reduced ? 100 : 800);
+  }
+
+  const hearts = <span aria-label={`${Math.max(0, lives)} lives left`} style={{ letterSpacing: 2, color: "#E5484D", fontSize: 18 }}>{"♥".repeat(Math.max(0, lives))}<span style={{ color: "color-mix(in srgb, var(--text) 18%, transparent)" }}>{"♥".repeat(Math.max(0, 3 - Math.max(0, lives)))}</span></span>;
+
+  if (screen === "menu" || screen === "over") {
+    const weakItems = pool.filter((x) => weakIds.includes(x.id));
+    return (
+      <div>
+        <button className="pp-btn pp-btn-ghost" style={{ padding: "6px 12px", fontSize: 12.5, marginBottom: 12 }} onClick={onBack}>← All courses</button>
+        {screen === "over" && (
+          <div className="pp-card pp-sec" style={{ marginBottom: 14 }}>
+            <div style={{ textAlign: "center" }}>
+              <div className="pp-serif" style={{ fontSize: 26, fontWeight: 700 }}>{lives <= 0 ? "The lab has been evacuated!" : "Experiments complete!"}</div>
+              <div style={{ fontSize: 40, fontWeight: 800, letterSpacing: "-0.03em", margin: "6px 0" }}>{score} <span style={{ fontSize: 15, color: "var(--muted)", fontWeight: 600 }}>points</span></div>
+              <div className="pp-sub" style={{ fontSize: 13 }}>{rightCount} of {queue.length} right · Best score: {Math.max(bestHere, score)}</div>
+            </div>
+            <div style={{ marginTop: 16 }}>
+              {review.length === 0 ? <div style={{ textAlign: "center", fontWeight: 600 }}>No gaps this time. Every experiment was right!</div> : (
+                <>
+                  <div className="pp-eyebrow" style={{ marginBottom: 8 }}>What to revise ({review.length})</div>
+                  {review.map((r, i) => (
+                    <div key={`${r.it.id}-${i}`} style={{ padding: "12px 0", borderTop: i ? "1px solid var(--border)" : "none" }}>
+                      <div style={{ fontWeight: 700, fontSize: 14.5 }}>{r.mode === "test" ? r.it.goal : r.it.act}</div>
+                      <div style={{ fontSize: 13, marginTop: 4 }}><b>You chose:</b> {r.picked}</div>
+                      <div style={{ fontSize: 13, marginTop: 3 }}><b>{r.mode === "test" ? "Correct test:" : "Correct result:"}</b> {r.mode === "test" ? r.it.method : r.it.result}</div>
+                      <div style={{ fontSize: 13, marginTop: 3 }}><b>Why:</b> {r.it.why}</div>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+          </div>
+        )}
+        <div className="pp-card pp-sec">
+          <div className="pp-serif" style={{ fontSize: 24, fontWeight: 700 }}>Lab Rush: {course.label}</div>
+          <div className="pp-sub" style={{ margin: "4px 0 14px", fontSize: 13.5 }}>You are the lab assistant. A scientist walks in with an experiment or a question. Get it right and the experiment goes off with a bang. You have 3 lives and up to {Math.min(GM_ROUNDS, pool.length)} experiments per shift.</div>
+          <div className="pp-two">
+            <button className="pp-card pp-deck" style={{ padding: 16 }} onClick={() => start("test")}>
+              <div style={{ fontWeight: 700, fontSize: 15.5 }}>Choose the test</div>
+              <div className="pp-sub" style={{ fontSize: 12.5, marginTop: 4 }}>The scientist says what they want to find out. Pick the right test or method.</div>
+            </button>
+            <button className="pp-card pp-deck" style={{ padding: 16 }} onClick={() => start("result")}>
+              <div style={{ fontWeight: 700, fontSize: 15.5 }}>Predict the result</div>
+              <div className="pp-sub" style={{ fontSize: 12.5, marginTop: 4 }}>The scientist does an experiment. Say what they will see.</div>
+            </button>
+          </div>
+          {weakItems.length > 0 && (
+            <div style={{ marginTop: 14, padding: 14, borderRadius: 14, background: "var(--bg)", border: "1px solid var(--border)" }}>
+              <div className="pp-eyebrow">Your revision list ({weakItems.length})</div>
+              <div style={{ fontSize: 13, margin: "6px 0 10px" }}>{weakItems.slice(0, 6).map((x) => x.goal || x.act).map((t, i) => <div key={i} style={{ margin: "3px 0" }}>• {t}</div>)}{weakItems.length > 6 ? <div className="pp-sub" style={{ fontSize: 12 }}>and {weakItems.length - 6} more</div> : null}</div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button className="pp-btn pp-btn-ghost" style={{ padding: "7px 14px", fontSize: 13 }} onClick={() => start("test", true)}>Practise these: tests</button>
+                <button className="pp-btn pp-btn-ghost" style={{ padding: "7px 14px", fontSize: 13 }} onClick={() => start("result", true)}>Practise these: results</button>
+                <button className="pp-btn pp-btn-ghost" style={{ padding: "7px 14px", fontSize: 13 }} onClick={() => { gmWriteWeak(course.id, []); setWeakTick((t) => t + 1); }}>Clear list</button>
+              </div>
+            </div>
+          )}
+          <div className="pp-sub" style={{ fontSize: 12, marginTop: 12 }}>Best score: {bestHere}. Topics: {Array.from(new Set(pool.map((x) => x.g))).join(", ")}. Always check your own notes and mark scheme too.</div>
+        </div>
+      </div>
+    );
+  }
+
+  const mood = phase === "result" ? (result && result.ok ? "happy" : "sad") : phase === "walking" || phase === "leaving" ? "walk" : "ask";
+  const patientClass = phase === "walking" ? "gm-in gm-walking" : phase === "leaving" ? "gm-out gm-walking" : phase === "result" ? (result && result.ok ? "gm-jump" : "gm-shake") : "gm-idle";
+  const bubble = phase === "result" ? (result && result.ok ? "Brilliant! Stand back..." : "Oh no, that's not right...") : round ? (mode === "test" ? `I want to do this: ${round.prompt}` : `${round.prompt} What will I see?`) : "";
+  return (
+    <div>
+      <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 10, flexWrap: "wrap" }}>
+        <div style={{ fontWeight: 700 }}>Experiment {Math.min(idx + 1, queue.length)} of {queue.length}</div>
+        {hearts}
+        <div style={{ marginLeft: "auto", fontWeight: 700 }}>Score {score}{streak > 1 ? ` · ${streak} in a row` : ""}</div>
+        <button className="pp-btn pp-btn-ghost" style={{ padding: "5px 11px", fontSize: 12.5 }} onClick={() => { clearTimeout(timer.current); setScreen("menu"); }}>Quit</button>
+      </div>
+      <div className="pp-card" style={{ position: "relative", overflow: "hidden", padding: 0 }}>
+        <LabScene phase={phase} result={result} idx={idx} look={look} mood={mood} patientClass={patientClass} />
+        {phase !== "walking" && phase !== "leaving" && bubble && (
+          <div className="gm-bubble" key={`${idx}-${phase}`} style={{ position: "absolute", left: "3%", top: "4%", maxWidth: "58%", background: "#fff", color: "#1d2733", borderRadius: 14, padding: "10px 14px", fontSize: 13.5, fontWeight: 600, lineHeight: 1.4, boxShadow: "0 6px 20px rgba(13,27,42,0.18)" }}>{bubble}</div>
+        )}
+        {phase === "result" && result && result.points > 0 && <div className="gm-float" style={{ position: "absolute", left: "44%", top: "26%", fontSize: 26, fontWeight: 800, color: "#2E9E5B" }}>+{result.points}</div>}
+      </div>
+      <div className="pp-card pp-sec" style={{ marginTop: 14, minHeight: 120 }}>
+        {(phase === "walking" || phase === "leaving") && <div className="pp-sub">{phase === "walking" ? "A scientist is walking in…" : "Next experiment…"}</div>}
+        {phase === "ask" && round && (
+          <div>
+            <div className="pp-eyebrow" style={{ marginBottom: 8 }}>{mode === "test" ? "Which test or method should they use?" : "What will they see?"}</div>
+            <div style={{ display: "grid", gap: 8 }}>
+              {round.options.map((o, i) => <button key={i} className="pp-btn pp-btn-ghost" style={{ padding: "11px 14px", textAlign: "left", fontSize: 14, fontWeight: 600, lineHeight: 1.4 }} onClick={() => answer(i)}>{o.t}</button>)}
+            </div>
+          </div>
+        )}
+        {phase === "result" && it && result && (
+          <div>
+            <div style={{ fontSize: 17, fontWeight: 700, color: result.ok ? "#2E9E5B" : "#C8454A" }}>{result.ok ? "Correct!" : "Not quite."}</div>
+            <div style={{ margin: "8px 0", display: "grid", gap: 6 }}>
+              {round.options.map((o, i) => <div key={i} style={{ padding: "8px 12px", borderRadius: 10, fontSize: 13.5, fontWeight: 600, background: o.ok ? "#DDF3E4" : "color-mix(in srgb, var(--text) 6%, transparent)", color: o.ok ? "#1F6B3C" : "var(--muted)", border: i === chosen && !o.ok ? "1.5px solid #C8454A" : "1.5px solid transparent", textDecoration: i === chosen && !o.ok ? "line-through" : "none" }}>{o.ok ? "✓ " : ""}{o.t}</div>)}
+            </div>
+            <div style={{ fontSize: 13.5, lineHeight: 1.55, margin: "8px 0 12px" }}><b>Why:</b> {it.why}</div>
+            <button className="pp-btn pp-btn-primary" style={{ padding: "10px 22px" }} onClick={next}>{lives <= 0 || idx + 1 >= queue.length ? "See results" : "Next experiment"}</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const HOME_TILES = [
   { id: "notes", label: "Notes", sub: "Read and save class notes", icon: BookOpen },
   { id: "videos", label: "Videos", sub: "Watch lessons and walkthroughs", icon: VideoIcon },
@@ -5370,7 +5786,7 @@ const HOME_TILES = [
   { id: "flashcards", label: "Study Hub", sub: "Flashcards and study techniques", icon: Star },
   { id: "tools", label: "Tracker", sub: "Streak, grades and exam countdowns", icon: Clock },
   { id: "survey", label: "Survey", sub: "Tell us how to make this better", icon: ListChecks },
-  { id: "game", label: "Game Mode", sub: "Learn diseases by diagnosing patients", icon: Sparkles },
+  { id: "game", label: "Game Mode", sub: "Biology and chemistry games", icon: Sparkles },
   { id: "contact", label: "Contact", sub: "Get in touch with us", icon: Mail }
 ];
 const HOME_ADMIN_TILES = [
