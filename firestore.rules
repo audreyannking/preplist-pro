@@ -120,6 +120,29 @@ service cloud.firestore {
         && request.resource.data.updatedAt is int;
     }
 
+    // Visitor counter: one document per anonymous login (= one device, however many tabs).
+    // The timestamp must be the server's own time, and a device can only refresh it about once
+    // a minute, so the count can't be inflated or faked. Only admins can read it.
+    match /presence/{id} {
+      allow read: if isAdmin();
+      allow create: if signedIn()
+        && request.auth.token.firebase.sign_in_provider == 'anonymous'
+        && request.auth.uid == id
+        && request.resource.data.keys().hasOnly(['lastSeen', 'grade'])
+        && request.resource.data.keys().hasAll(['lastSeen', 'grade'])
+        && request.resource.data.lastSeen == request.time
+        && request.resource.data.grade is string && request.resource.data.grade.size() <= 20;
+      allow update: if signedIn()
+        && request.auth.token.firebase.sign_in_provider == 'anonymous'
+        && request.auth.uid == id
+        && request.resource.data.keys().hasOnly(['lastSeen', 'grade'])
+        && request.resource.data.keys().hasAll(['lastSeen', 'grade'])
+        && request.resource.data.lastSeen == request.time
+        && request.time > resource.data.lastSeen + duration.value(50, 's')
+        && request.resource.data.grade is string && request.resource.data.grade.size() <= 20;
+      allow delete: if isAdmin();
+    }
+
     // Anything else is closed.
     match /{document=**} { allow read, write: if false; }
   }

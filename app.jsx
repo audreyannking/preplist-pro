@@ -3726,6 +3726,69 @@ function SuggestionStatusPill({ status }) {
   return <span style={{ background: tone.bg, color: tone.fg, padding: "2px 9px", borderRadius: 999, fontSize: 11.5, fontWeight: 700, whiteSpace: "nowrap" }}>{surveyLabel(SUGGESTION_STATUS_OPTIONS, status || "new")}</span>;
 }
 
+/* Visitor counter. Each device (one anonymous Firebase login, shared by every tab of that browser)
+   owns exactly one `presence/{uid}` document, so two tabs on one device count once. */
+const PRESENCE_ACTIVE_MS = 5 * 60 * 1000;
+function usePresenceHeartbeat(grade) {
+  useEffect(() => {
+    if (!FIREBASE_READY) return;
+    const beat = async () => {
+      if (document.visibilityState !== "visible") return;
+      const last = Number(readLocal("preplist:presenceAt", 0)) || 0;
+      if (Date.now() - last < 60000) return; // another tab on this device already reported
+      try { localStorage.setItem("preplist:presenceAt", JSON.stringify(Date.now())); } catch { /* best-effort */ }
+      try {
+        await sessionPromise;
+        const u = auth.currentUser;
+        if (!u || !u.isAnonymous) return; // admins are not counted as visitors
+        await db.collection("presence").doc(u.uid).set({ lastSeen: firebase.firestore.FieldValue.serverTimestamp(), grade: grade || "" });
+      } catch { /* counting is best-effort */ }
+    };
+    beat();
+    const timer = setInterval(beat, 90000);
+    document.addEventListener("visibilitychange", beat);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", beat); };
+  }, [grade]);
+}
+
+function VisitorsView() {
+  const notify = useToast();
+  const [rows, setRows] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    setBusy(true);
+    try {
+      const cutoff = firebase.firestore.Timestamp.fromMillis(Date.now() - 24 * 3600 * 1000);
+      const snap = await db.collection("presence").where("lastSeen", ">", cutoff).get({ source: "server" });
+      setRows(snap.docs.map((d) => { const x = d.data(); return { seen: x.lastSeen && x.lastSeen.toMillis ? x.lastSeen.toMillis() : 0, grade: x.grade || "" }; }));
+    } catch (e) { notify({ kind: "error", text: friendlyDbError(e) }); }
+    setBusy(false);
+  }, [notify]);
+  useEffect(() => { load(); const t = setInterval(load, 120000); return () => clearInterval(t); }, [load]);
+
+  if (!rows) return <Loading label="Counting visitors…" />;
+  const now = Date.now();
+  const active = rows.filter((r) => now - r.seen <= PRESENCE_ACTIVE_MS);
+  const lastHour = rows.filter((r) => now - r.seen <= 3600 * 1000).length;
+  const gradeRows = [...GRADES, ""].map((g) => ({ value: g || "none", label: g ? gradeLabel(g) : "No grade picked", count: active.filter((r) => r.grade === g).length })).filter((r) => r.count);
+  const big = { fontSize: 32, fontWeight: 700, lineHeight: 1.05, letterSpacing: "-0.03em" };
+  const stat = (label, value) => <div className="pp-card pp-sec"><div className="pp-eyebrow">{label}</div><div style={{ ...big, marginTop: 10 }}>{value}</div></div>;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div className="pp-sub" style={{ flex: 1, fontSize: 13 }}>One device counts once, even with several tabs open. Updates every 2 minutes.</div>
+        <button className="pp-btn pp-btn-ghost" onClick={load} disabled={busy}>{busy ? "Refreshing…" : "Refresh"}</button>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 16 }}>
+        {stat("Online now", active.length)}
+        {stat("Last hour", lastHour)}
+        {stat("Last 24 hours", rows.length)}
+      </div>
+      {gradeRows.length ? <SurveyBars title="Online now, by grade" rows={gradeRows} total={active.length} /> : <div className="pp-card"><EmptyState icon={Users} title="Nobody online right now" body="Students show up here while they have the site open." /></div>}
+    </div>
+  );
+}
+
 function SurveyInboxView({ responses, suggestions }) {
   const notify = useToast();
   const [view, setView] = useLocalState("preplist:surveyInboxView", "overview");
@@ -4140,7 +4203,8 @@ const TABS = [
   { id: "saved", label: "Saved", icon: Bookmark },
   { id: "survey", label: "Survey", icon: ListChecks },
   { id: "contact", label: "Contact", icon: Mail },
-  { id: "survey-inbox", label: "Survey Inbox", icon: MessageSquare, adminOnly: true }
+  { id: "survey-inbox", label: "Survey Inbox", icon: MessageSquare, adminOnly: true },
+  { id: "visitors", label: "Visitors", icon: Users, adminOnly: true }
 ];
 
 function MainApp({ user, onChangeGrade, onSwitchRole, theme, setTheme }) {
@@ -4171,12 +4235,13 @@ function MainApp({ user, onChangeGrade, onSwitchRole, theme, setTheme }) {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
+  usePresenceHeartbeat(user.grade);
   const [showSearch, setShowSearch] = useState(false);
   const [showGrade, setShowGrade] = useState(false);
   const notesShown = useMemo(() => (user.grade ? notes.filter((n) => n.grade === user.grade) : notes), [notes, user.grade]);
   const videosShown = useMemo(() => (user.grade ? videos.filter((v) => v.grade === user.grade) : videos), [videos, user.grade]);
   const filesShown = useMemo(() => (user.grade ? libraryFiles.filter((f) => !f.grade || f.grade === user.grade || f.grade === ALL_GRADES) : libraryFiles), [libraryFiles, user.grade]);
-  const TAB_NEEDS = { notes: ["notes"], videos: ["videos"], files: ["files"], papers: [], saved: ["notes", "videos", "files"], tools: [], flashcards: ["flashcards"], survey: [], contact: [], "survey-inbox": ["surveyResponses", "suggestions"] };
+  const TAB_NEEDS = { notes: ["notes"], videos: ["videos"], files: ["files"], papers: [], saved: ["notes", "videos", "files"], tools: [], flashcards: ["flashcards"], survey: [], contact: [], visitors: [], "survey-inbox": ["surveyResponses", "suggestions"] };
   useEffect(() => { want(...(TAB_NEEDS[tab] || [])); if (tab === "contact" && user.role === "admin") want("feedback"); }, [tab, want]);
   useEffect(() => { if (showSearch) want("notes", "videos", "files"); }, [showSearch, want]);
   const [toast, setToast] = useState(null);
@@ -4442,6 +4507,7 @@ function MainApp({ user, onChangeGrade, onSwitchRole, theme, setTheme }) {
               {tab === "flashcards" && <StudyHub sharedDecks={flashDecks} user={user} notify={notify} onGo={setTab} />}
               {tab === "survey" && <SurveyView user={user} />}
               {tab === "survey-inbox" && user.role === "admin" && <SurveyInboxView responses={surveyResponses} suggestions={surveySuggestions} />}
+              {tab === "visitors" && user.role === "admin" && <VisitorsView />}
               {tab === "contact" && <ContactView isAdmin={user.role === "admin"} feedback={feedbackList} />}
               {tab === "saved" && <SavedView notes={notes} videos={videos} files={libraryFiles}
                 lastNoteId={lastNoteId} lastVideoId={lastVideoId} lastFileId={lastFileId}
