@@ -3343,10 +3343,11 @@ function ExamDatesModal({ existing, onAdd, onClose }) {
               const added = has(r);
               return (
                 <div key={`${r.name}|${r.date}|${i}`} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 0", borderTop: i ? "1px solid var(--border)" : "none" }}>
+                  <DayBadge d={daysUntil(r.date)} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13.5, fontWeight: 600 }}>{r.title}</div>
                     <div className="pp-sub" style={{ fontSize: 12 }}>{r.sub}</div>
-                    <div style={{ fontSize: 12.5, marginTop: 2 }}>{longDate(r.date)}{r.ses ? ` · ${SESSION_LABEL[r.ses] || r.ses}` : ""}</div>
+                    <div style={{ fontSize: 12.5, marginTop: 2 }}>{longDate(r.date)}</div>
                   </div>
                   <button className="pp-btn pp-btn-ghost" style={{ padding: "6px 12px", fontSize: 12.5, opacity: added ? 0.55 : 1 }} disabled={added} onClick={() => onAdd(r.name, r.date)}>{added ? "Added" : "Add"}</button>
                 </div>
@@ -3437,7 +3438,7 @@ function StudyTimerCard() {
       if (left > 0) { setSecondsLeft(left); return; }
       try { navigator.vibrate && navigator.vibrate(300); } catch { /* optional */ }
       setRunning(false);
-      if (mode === "focus") { markStudiedToday(); setSessions((n) => n + 1); setMode("break"); setSecondsLeft(breakMin * 60); }
+      if (mode === "focus") { addStudyLog(focusMin, ""); setSessions((n) => n + 1); setMode("break"); setSecondsLeft(breakMin * 60); }
       else { setMode("focus"); setSecondsLeft(focusMin * 60); }
     }, 500);
     return () => clearInterval(t);
@@ -3701,10 +3702,137 @@ function SatPacingCard() {
   );
 }
 
+function readStudyLog() { const v = readLocal("preplist:studyLog", []); return Array.isArray(v) ? v : []; }
+function addStudyLog(min, subject) {
+  try {
+    const log = readStudyLog();
+    log.push({ id: uid(), day: dayKey(new Date()), min: Math.round(min), subject: subject || "" });
+    localStorage.setItem("preplist:studyLog", JSON.stringify(log.slice(-1500)));
+    window.dispatchEvent(new Event("pp-studylog"));
+  } catch { /* best-effort */ }
+  markStudiedToday();
+}
+const fmtMins = (m) => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? (r ? `${h}h ${r}m` : `${h}h`) : `${r}m`; };
+
+function StudyLogCard() {
+  const [log, setLog] = useState(readStudyLog);
+  const [subject, setSubject] = useState("");
+  const [h, setH] = useState("");
+  const [m, setM] = useState("");
+  useEffect(() => {
+    const f = () => setLog(readStudyLog());
+    window.addEventListener("pp-studylog", f);
+    return () => window.removeEventListener("pp-studylog", f);
+  }, []);
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return { k: dayKey(d), l: "SMTWTFS"[d.getDay()] }; });
+  const perDay = days.map((d) => log.filter((e) => e.day === d.k).reduce((a, e) => a + e.min, 0));
+  const week = perDay.reduce((a, b) => a + b, 0);
+  const today = perDay[6];
+  const max = Math.max(60, ...perDay);
+  const bySubject = {};
+  log.filter((e) => days.some((d) => d.k === e.day)).forEach((e) => { const k = e.subject || "No subject"; bySubject[k] = (bySubject[k] || 0) + e.min; });
+  const subjects = Object.entries(bySubject).sort((a, b) => b[1] - a[1]);
+  const total = (Number(h) || 0) * 60 + (Number(m) || 0);
+  function add() { if (total <= 0 || total > 24 * 60) return; addStudyLog(total, subject); setH(""); setM(""); }
+  function quick(n) { addStudyLog(n, subject); }
+  function undo() { const l = readStudyLog(); l.pop(); localStorage.setItem("preplist:studyLog", JSON.stringify(l)); setLog(l); }
+  return (
+    <div className="pp-card pp-sec">
+      <div className="pp-eyebrow">Hours studied</div>
+      <div style={{ display: "flex", gap: 22, margin: "10px 0 14px", flexWrap: "wrap" }}>
+        <div><div style={{ fontSize: 28, fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 1.1 }}>{fmtMins(today)}</div><div className="pp-sub" style={{ fontSize: 12 }}>today</div></div>
+        <div><div style={{ fontSize: 28, fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 1.1 }}>{fmtMins(week)}</div><div className="pp-sub" style={{ fontSize: 12 }}>last 7 days</div></div>
+      </div>
+      <div style={{ display: "flex", gap: 6, alignItems: "flex-end", height: 84, marginBottom: 14 }} role="img" aria-label="Minutes studied each of the last 7 days">
+        {days.map((d, i) => (
+          <div key={d.k} style={{ flex: 1, textAlign: "center" }}>
+            <div style={{ height: 64, display: "flex", alignItems: "flex-end" }}>
+              <div title={fmtMins(perDay[i])} style={{ width: "100%", height: `${Math.max(perDay[i] ? 6 : 3, (perDay[i] / max) * 100)}%`, borderRadius: 6, background: perDay[i] ? "var(--accent)" : "color-mix(in srgb, var(--text) 8%, transparent)" }} />
+            </div>
+            <div className="pp-sub" style={{ fontSize: 10.5, marginTop: 4 }}>{d.l}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+        <select className="pp-select pp-field" aria-label="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} style={{ flex: "1 1 100%" }}>
+          <option value="">Subject (optional)</option>
+          {SUBJECTS.map((x) => <option key={x} value={x}>{x}</option>)}
+        </select>
+        <input className="pp-input pp-field" type="number" min="0" max="24" inputMode="numeric" placeholder="Hours" aria-label="Hours" value={h} onChange={(e) => setH(e.target.value)} style={{ flex: 1, minWidth: 70 }} />
+        <input className="pp-input pp-field" type="number" min="0" max="59" inputMode="numeric" placeholder="Minutes" aria-label="Minutes" value={m} onChange={(e) => setM(e.target.value)} style={{ flex: 1, minWidth: 70 }} />
+        <button className="pp-btn pp-btn-primary" style={{ padding: "9px 16px", opacity: total > 0 ? 1 : 0.5 }} disabled={total <= 0} onClick={add}>Log</button>
+      </div>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+        {[15, 30, 60].map((n) => <button key={n} className="pp-chip" onClick={() => quick(n)}>+{fmtMins(n)}</button>)}
+        {log.length > 0 && <button className="pp-btn pp-btn-ghost" style={{ padding: "5px 11px", fontSize: 12.5, marginLeft: "auto" }} onClick={undo}>Undo last</button>}
+      </div>
+      {subjects.length > 0 && (
+        <div style={{ marginTop: 16 }}>
+          <div className="pp-eyebrow" style={{ marginBottom: 8 }}>This week by subject</div>
+          {subjects.slice(0, 6).map(([k, v]) => (
+            <div key={k} style={{ display: "flex", alignItems: "center", gap: 10, margin: "6px 0" }}>
+              <div style={{ width: 110, fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{k}</div>
+              <div className="pp-bar" style={{ flex: 1 }}><i style={{ width: `${(v / subjects[0][1]) * 100}%` }} /></div>
+              <div className="pp-sub" style={{ fontSize: 12, width: 54, textAlign: "right" }}>{fmtMins(v)}</div>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="pp-sub" style={{ fontSize: 12, marginTop: 14 }}>Finished focus timer sessions are added here automatically. Everything is saved on this device only.</div>
+    </div>
+  );
+}
+
+// Rough starting points, not research. Everyone studies at a different speed, so the pace buttons scale the numbers.
+const PLAN_ACTIVITIES = [
+  { id: "read", label: "Read and make notes", unit: "pages", per: 8, hint: "about 8 min a page" },
+  { id: "cards", label: "Learn with flashcards", unit: "cards", per: 0.6, hint: "about 35 sec a card" },
+  { id: "questions", label: "Practice questions", unit: "questions", per: 4, hint: "about 4 min a question" },
+  { id: "paper", label: "Past papers", unit: "papers", per: 120, hint: "about 2 hours with marking" },
+  { id: "chapter", label: "Revise a whole chapter", unit: "chapters", per: 120, hint: "about 2 hours each" }
+];
+const PLAN_PACE = [["Quicker", 0.75], ["Normal", 1], ["Slower", 1.5]];
+function StudyPlanCard() {
+  const [act, setAct] = useLocalState("preplist:planAct", "read");
+  const [count, setCount] = useLocalState("preplist:planCount", "10");
+  const [pace, setPace] = useLocalState("preplist:planPace", 1);
+  const [daily, setDaily] = useLocalState("preplist:planDaily", "60");
+  const a = PLAN_ACTIVITIES.find((x) => x.id === act) || PLAN_ACTIVITIES[0];
+  const n = Math.max(0, Number(count) || 0);
+  const mins = n * a.per * pace;
+  const perDay = Math.max(0, Number(daily) || 0);
+  const days = perDay > 0 ? Math.ceil(mins / perDay) : 0;
+  return (
+    <div className="pp-card pp-sec">
+      <div className="pp-eyebrow">How long will it take?</div>
+      <div className="pp-sub" style={{ margin: "6px 0 12px", fontSize: 12.5 }}>A rough guide to plan your time. These are ballpark numbers, not research, so change the pace to match how you study.</div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+        <select className="pp-select pp-field" aria-label="What are you studying" value={act} onChange={(e) => setAct(e.target.value)} style={{ flex: "2 1 170px" }}>
+          {PLAN_ACTIVITIES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+        </select>
+        <input className="pp-input pp-field" type="number" min="0" inputMode="numeric" aria-label={`Number of ${a.unit}`} placeholder={a.unit} value={count} onChange={(e) => setCount(e.target.value)} style={{ flex: "1 1 80px" }} />
+      </div>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
+        {PLAN_PACE.map(([l, v]) => <button key={l} className={`pp-chip ${pace === v ? "selected" : ""}`} onClick={() => setPace(v)}>{l}</button>)}
+      </div>
+      <div style={{ padding: 14, borderRadius: 14, background: "var(--bg)", border: "1px solid var(--border)" }}>
+        <div style={{ fontSize: 26, fontWeight: 700, letterSpacing: "-0.03em" }}>{n ? `About ${fmtMins(mins)}` : "–"}</div>
+        <div className="pp-sub" style={{ fontSize: 12.5 }}>{n} {a.unit} · {a.hint}{pace !== 1 ? `, ${pace < 1 ? "quicker" : "slower"} pace` : ""}</div>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12, flexWrap: "wrap" }}>
+        <span style={{ fontSize: 13.5 }}>I can study</span>
+        <input className="pp-input pp-field" type="number" min="0" inputMode="numeric" aria-label="Minutes per day" value={daily} onChange={(e) => setDaily(e.target.value)} style={{ width: 80 }} />
+        <span style={{ fontSize: 13.5 }}>minutes a day</span>
+      </div>
+      {n > 0 && perDay > 0 && <div style={{ fontSize: 14, fontWeight: 600, marginTop: 10 }}>That's about {days} day{days === 1 ? "" : "s"}.</div>}
+    </div>
+  );
+}
+
 function ToolsView() {
   const [exams, setExams] = useLocalState("preplist:countdowns", []);
   const [sub, setSub] = useLocalState("preplist:trackerSub", "today");
-  const SECTIONS = [["today", "Today"], ["grades", "Grades"], ["exams", "Exams"]];
+  const SECTIONS = [["today", "Today"], ["time", "Study time"], ["grades", "Grades"], ["exams", "Exams"]];
   return (
     <div>
       <div className="pp-seg" role="tablist" aria-label="Tracker sections" style={{ marginBottom: 20 }}>
@@ -3716,6 +3844,12 @@ function ToolsView() {
             The grade tracker is made for students following the SABIS curriculum. This is an independent student project and is not affiliated with, endorsed by or sponsored by SABIS. SABIS is a trademark of its owner.
           </div>
           <GradeTrackerCard />
+        </div>
+      )}
+      {sub === "time" && (
+        <div className="pp-two">
+          <StudyLogCard />
+          <StudyPlanCard />
         </div>
       )}
       {sub === "exams" && (
