@@ -504,6 +504,37 @@ function extractYouTubeId(url) {
   for (const p of patterns) { const m = url.match(p); if (m) return m[1]; }
   return null;
 }
+/* Academic year: the school year runs Aug-Jul, so Dec 2026 is "2026-27". */
+function currentAcademicYear(d = new Date()) { const y = d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1; return `${y}-${String(y + 1).slice(2)}`; }
+function academicYearOptions() { const y = Number(currentAcademicYear().slice(0, 4)); return [y + 1, y, y - 1, y - 2, y - 3, y - 4].map((n) => `${n}-${String(n + 1).slice(2)}`); }
+function lastUploadYear() { const v = readLocal("preplist:uploadYear", ""); return typeof v === "string" && /^\d{4}-\d{2}$/.test(v) ? v : currentAcademicYear(); }
+function rememberUploadYear(v) { try { localStorage.setItem("preplist:uploadYear", JSON.stringify(v)); } catch { /* best-effort */ } }
+
+/* Cheap autofill for admins: guess subject / grade / year / a tidy title from a file name or video title. Only a hint. */
+const SUBJECT_HINTS = [
+  ["Computer Science", /computer\s*sci|\bcs\b/i], ["Computing", /\bcomputing\b|\bcoding\b|\bprogramming\b|\bpython\b/i],
+  ["Statistics", /statistic|\bstats?\b|probability/i], ["Mechanics", /mechanic|kinematic|\bsuvat\b/i],
+  ["Math", /\bmaths?\b|mathematic|algebra|calculus|geometry|trigonom|integrat|differentiat|fraction/i],
+  ["Physics", /physic|thermodynam|\boptics\b|magnet/i], ["Chemistry", /chem|periodic table|stoichiom/i],
+  ["Biology", /biolog|\bcells?\b|genetic|\bdna\b|photosynth|ecosystem/i], ["Science", /\bscience\b/i],
+  ["English", /english|grammar|literature|shakespeare|poetry/i], ["History", /histor/i],
+  ["Economics", /econom/i], ["Business", /business|accounting/i], ["French", /french/i],
+  ["Arabic", /arabic/i], ["Islamic", /islam|quran|tajweed|hadith/i]
+];
+function guessMeta(text) {
+  const t = String(text || "");
+  const out = { subject: "", grade: "", year: "" };
+  const hit = SUBJECT_HINTS.find(([, re]) => re.test(t));
+  if (hit) out.subject = hit[0];
+  const m = t.match(/(?:\bgrade|\bgr|\bg|\byear|\by)[\s._-]*(\d{1,2})(?!\d)/i) || t.match(/\b(\d{1,2})(?:st|nd|rd|th)(?![a-z])/i);
+  const n = m ? Number(m[1]) : 0;
+  if (n >= 6 && n <= 12) out.grade = `${n}th Grade`;
+  const y = t.match(/\b(20\d\d)\s*[-/_]\s*(?:20)?(\d\d)\b/);
+  if (y && Number(y[2]) === (Number(y[1]) + 1) % 100) out.year = `${y[1]}-${y[2]}`;
+  return out;
+}
+function titleFromFileName(name) { return String(name || "").replace(/\.[A-Za-z0-9]{1,6}$/, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 100); }
+
 function isStaffRole(role) { return role === "admin"; }
 function hasElevatedAccess(user) { return isStaffRole(user?.role); }
 function canLeadDepartment(user) { return user?.role === "admin"; }
@@ -636,6 +667,16 @@ function Tag({ text }) {
 function GradeTag({ text }) {
   if (!text) return null;
   return <span style={{ background: "var(--bg)", border: "1px solid var(--border)", color: "var(--muted)", padding: "2px 9px", borderRadius: 999, fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" }}>{text}</span>;
+}
+function YearSelect({ value, onChange, label }) {
+  const opts = academicYearOptions();
+  if (value && !opts.includes(value)) opts.push(value);
+  return (
+    <select className="pp-select" aria-label={label || "Academic year"} style={{ padding: "9px 10px", fontSize: 14, width: "100%" }} value={value || ""} onChange={(e) => onChange(e.target.value)}>
+      <option value="">No year</option>
+      {opts.map((y) => <option key={y} value={y}>{y}</option>)}
+    </select>
+  );
 }
 function StatusBadge({ status }) {
   if (!status || status === "approved") return null;
@@ -1226,7 +1267,7 @@ function GroupedGrid({ items, subject, min = 240, gap = 14, render }) {
   );
 }
 
-function NoteCover({ subject, grade, pages, children }) {
+function NoteCover({ subject, grade, year, pages, children }) {
   const c = subjectColor(subject);
   const initial = (subject || "?").trim().charAt(0).toUpperCase();
   return (
@@ -1239,6 +1280,7 @@ function NoteCover({ subject, grade, pages, children }) {
       </div>
       <div style={{ display: "flex", gap: 6, alignItems: "center", position: "relative", marginTop: 14 }}>
         {grade && <span style={{ background: "rgba(255,255,255,0.6)", color: c.fg, padding: "2px 9px", borderRadius: 999, fontSize: 11.5, fontWeight: 700 }}>{grade}</span>}
+        {year && <span style={{ background: "rgba(255,255,255,0.6)", color: c.fg, padding: "2px 9px", borderRadius: 999, fontSize: 11.5, fontWeight: 700 }}>{year}</span>}
         {pages > 1 && <span style={{ background: "rgba(255,255,255,0.6)", color: c.fg, padding: "2px 9px", borderRadius: 999, fontSize: 11.5, fontWeight: 700 }}>{pages} pages</span>}
       </div>
     </div>
@@ -1283,7 +1325,7 @@ function NotesView({ notes, user, onAddNote, onDeleteNote, onEditNote, lastNoteI
                 onClick={() => { setLastNoteId(n.id); markStudiedToday(); setOpenId(n.id); }}
                 onKeyDown={(e) => { if (e.key === "Enter") { setLastNoteId(n.id); markStudiedToday(); setOpenId(n.id); } }}
                 style={{ borderRadius: 16, padding: 0, overflow: "hidden", cursor: "pointer", display: "flex", flexDirection: "column", outline: n.id === lastNoteId ? "2px solid var(--accent)" : "none", outlineOffset: 2 }}>
-                <NoteCover subject={n.subject} grade={n.grade} pages={n.type === "image" ? noteFileIds(n).length : 0}>
+                <NoteCover subject={n.subject} grade={n.grade} year={n.academicYear} pages={n.type === "image" ? noteFileIds(n).length : 0}>
                   {canUpload && <button className="pp-cover-btn" onClick={(e) => { e.stopPropagation(); setEditId(n.id); }} aria-label="Edit" title="Edit"><Pencil size={14} /></button>}
                   {canUpload && <button className="pp-cover-btn" onClick={(e) => { e.stopPropagation(); if (window.confirm(`Delete "${n.title}"? You can undo for a few seconds afterwards.`)) onDeleteNote(n); }} aria-label="Delete note" title="Delete note"><Trash size={14} /></button>}
                   <button className="pp-cover-btn" onClick={(e) => { e.stopPropagation(); onToggleSavedNote(n.id); }} aria-label={isSaved ? "Remove bookmark" : "Add bookmark"}>
@@ -1315,6 +1357,7 @@ function AddNoteModal({ onClose, onSubmit }) {
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
   const [grade, setGrade] = useState("");
+  const [year, setYear] = useState(lastUploadYear);
   const [type, setType] = useState("text");
   const [text, setText] = useState("");
   const textRef = useRef(null);
@@ -1326,11 +1369,12 @@ function AddNoteModal({ onClose, onSubmit }) {
 
   return (
     <Modal title="Upload notes" onClose={onClose}>
-      <Field label="Title"><input className="pp-input" style={{ width: "100%", padding: "9px 12px", fontSize: 14.5 }} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Thermodynamics cheat sheet" /></Field>
+      <Field label="Title"><input className="pp-input" style={{ width: "100%", padding: "9px 12px", fontSize: 14.5 }} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => { const g = guessMeta(title); if (!subject && g.subject) setSubject(g.subject); if (!grade && g.grade) setGrade(g.grade); }} placeholder="e.g. Thermodynamics cheat sheet" /></Field>
       <TwoUp>
         <Field label="Subject"><SubjectSelect value={subject} onChange={setSubject} /></Field>
         <Field label="Grade"><GradeSelect value={grade} onChange={setGrade} /></Field>
       </TwoUp>
+      <Field label="Academic year"><YearSelect value={year} onChange={setYear} /></Field>
       <DescriptionField value={description} onChange={setDescription} />
       <Field label="Format">
         <div style={{ display: "flex", gap: 8 }}>
@@ -1341,7 +1385,7 @@ function AddNoteModal({ onClose, onSubmit }) {
       {type === "text" ? <Field label="Notes"><MathToolbar textareaRef={textRef} value={text} setValue={setText} /><textarea ref={textRef} className="pp-input" style={{ width: "100%", padding: "9px 12px", fontSize: 14, minHeight: 110, resize: "vertical", fontFamily: "inherit" }} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste or write the notes…" /></Field>
         : <Field label="Photos or scanned pages (up to 10)"><MultiPhotoPicker value={images} onChange={setImages} /></Field>}
       <button className="pp-btn pp-btn-primary" style={{ width: "100%", padding: "10px 0", opacity: canSubmit ? 1 : 0.5 }} disabled={!canSubmit || busy}
-        onClick={async () => { setBusy(true); try { await onSubmit({ title: title.trim(), subject, grade, description: description.trim(), type, content: type === "text" ? text.trim() : images }, (d, n) => setProg([d, n])); } finally { setBusy(false); setProg(null); } }}>
+        onClick={async () => { setBusy(true); try { rememberUploadYear(year); await onSubmit({ title: title.trim(), subject, grade, academicYear: year, description: description.trim(), type, content: type === "text" ? text.trim() : images }, (d, n) => setProg([d, n])); } finally { setBusy(false); setProg(null); } }}>
         {busy ? (prog ? `Uploading photo ${prog[0]} of ${prog[1]}… keep this open` : "Publishing… keep this open") : "Publish note"}
       </button>
     </Modal>
@@ -1398,7 +1442,7 @@ function VideosView({ videos, user, onAddVideo, onDeleteVideo, onEditVideo, last
                 </div>
                 <div style={{ padding: 12 }}>
                   <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", flex: 1 }}><Tag text={v.subject} /><GradeTag text={v.grade} /></div>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", flex: 1 }}><Tag text={v.subject} /><GradeTag text={v.grade} /><GradeTag text={v.academicYear} /></div>
                     {isAdmin && <button className="pp-btn pp-btn-ghost" style={{ padding: 5, borderRadius: 999, flexShrink: 0 }} onClick={(e) => { e.stopPropagation(); setEditId(v.id); }} aria-label="Edit" title="Edit"><Pencil size={14} /></button>}
                     {isAdmin && <button className="pp-btn pp-btn-ghost" style={{ padding: 5, borderRadius: 999, flexShrink: 0 }} onClick={(e) => { e.stopPropagation(); if (window.confirm(`Delete "${v.title}"? You can undo for a few seconds afterwards.`)) onDeleteVideo(v); }} aria-label="Delete video" title="Delete video"><Trash size={14} /></button>}
                     <button className="pp-btn pp-btn-ghost" style={{ padding: 5, borderRadius: 999, flexShrink: 0 }} onClick={(e) => { e.stopPropagation(); onToggleSavedVideo(v.id); }} aria-label={isSaved ? "Remove bookmark" : "Add bookmark"}>
@@ -1424,17 +1468,40 @@ function AddVideoModal({ onClose, onSubmit }) {
   const [subject, setSubject] = useState("");
   const [grade, setGrade] = useState("");
   const [url, setUrl] = useState("");
+  const [year, setYear] = useState(lastUploadYear);
   const [description, setDescription] = useState("");
+  const [filled, setFilled] = useState(false);
   const videoId = extractYouTubeId(url);
   const canSubmit = title.trim() && subject && grade && videoId;
+
+  // Fill the title (and a subject/grade guess) from the YouTube title, only into fields still empty.
+  useEffect(() => {
+    if (!videoId) return;
+    const ctl = new AbortController();
+    fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`, { signal: ctl.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d || typeof d.title !== "string") return;
+        const g = guessMeta(`${d.title} ${d.author_name || ""}`);
+        setTitle((t) => t || d.title.slice(0, 100));
+        setSubject((x) => x || g.subject);
+        setGrade((x) => x || g.grade);
+        if (g.year) setYear(g.year);
+        setFilled(true);
+      })
+      .catch(() => {});
+    return () => ctl.abort();
+  }, [videoId]);
 
   return (
     <Modal title="Add a video" onClose={onClose}>
       <Field label="Title"><input className="pp-input" style={{ width: "100%", padding: "9px 12px", fontSize: 14.5 }} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Integration by parts, explained" /></Field>
+      {filled && <div style={{ fontSize: 12, color: "var(--muted)", margin: "-6px 0 12px" }}>Filled in from the YouTube title. Please check the subject and grade.</div>}
       <TwoUp>
         <Field label="Subject"><SubjectSelect value={subject} onChange={setSubject} /></Field>
         <Field label="Grade"><GradeSelect value={grade} onChange={setGrade} /></Field>
       </TwoUp>
+      <Field label="Academic year"><YearSelect value={year} onChange={setYear} /></Field>
       <DescriptionField value={description} onChange={setDescription} />
       <Field label="YouTube link">
         <input className="pp-input" style={{ width: "100%", padding: "9px 12px", fontSize: 14.5 }} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" />
@@ -1445,7 +1512,7 @@ function AddVideoModal({ onClose, onSubmit }) {
           <iframe title="preview" src={`https://www.youtube.com/embed/${videoId}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 }} allowFullScreen />
         </div>
       )}
-      <button className="pp-btn pp-btn-primary" style={{ width: "100%", padding: "10px 0", opacity: canSubmit ? 1 : 0.5 }} disabled={!canSubmit} onClick={() => onSubmit({ title: title.trim(), subject, grade, description: description.trim(), youtubeId: videoId })}>Add video</button>
+      <button className="pp-btn pp-btn-primary" style={{ width: "100%", padding: "10px 0", opacity: canSubmit ? 1 : 0.5 }} disabled={!canSubmit} onClick={() => { rememberUploadYear(year); onSubmit({ title: title.trim(), subject, grade, academicYear: year, description: description.trim(), youtubeId: videoId }); }}>Add video</button>
     </Modal>
   );
 }
@@ -1465,6 +1532,7 @@ function EditItemModal({ heading, item, onClose, onSave }) {
   const [title, setTitle] = useState(item.title || "");
   const [subject, setSubject] = useState(item.subject || "");
   const [grade, setGrade] = useState(item.grade || "");
+  const [year, setYear] = useState(item.academicYear || "");
   const [description, setDescription] = useState(item.description || "");
   const [busy, setBusy] = useState(false);
   const canSave = title.trim() && subject && grade && !busy;
@@ -1475,9 +1543,10 @@ function EditItemModal({ heading, item, onClose, onSave }) {
         <Field label="Subject"><SubjectSelect value={subject} onChange={setSubject} /></Field>
         <Field label="Grade"><GradeSelect value={grade} onChange={setGrade} /></Field>
       </TwoUp>
+      <Field label="Academic year"><YearSelect value={year} onChange={setYear} /></Field>
       <DescriptionField value={description} onChange={setDescription} />
       <button className="pp-btn pp-btn-primary" style={{ width: "100%", padding: "10px 0", opacity: canSave ? 1 : 0.5 }} disabled={!canSave}
-        onClick={async () => { setBusy(true); try { const ok = await onSave({ title: title.trim(), subject, grade, description: description.trim() }); if (ok) onClose(); } finally { setBusy(false); } }}>
+        onClick={async () => { setBusy(true); try { const ok = await onSave({ title: title.trim(), subject, grade, academicYear: year, description: description.trim() }); if (ok) onClose(); } finally { setBusy(false); } }}>
         {busy ? "Saving…" : "Save changes"}
       </button>
     </Modal>
@@ -1491,6 +1560,7 @@ function EditNoteModal({ note, onClose, onSave }) {
   const [title, setTitle] = useState(note.title || "");
   const [subject, setSubject] = useState(note.subject || "");
   const [grade, setGrade] = useState(note.grade || "");
+  const [year, setYear] = useState(note.academicYear || "");
   const [description, setDescription] = useState(note.description || "");
   const [text, setText] = useState(note.type === "text" ? note.content || "" : "");
   const textRef = useRef(null);
@@ -1507,6 +1577,7 @@ function EditNoteModal({ note, onClose, onSave }) {
         <Field label="Subject"><SubjectSelect value={subject} onChange={setSubject} /></Field>
         <Field label="Grade"><GradeSelect value={grade} onChange={setGrade} /></Field>
       </TwoUp>
+      <Field label="Academic year"><YearSelect value={year} onChange={setYear} /></Field>
       <DescriptionField value={description} onChange={setDescription} />
       {note.type === "text" ? (
         <Field label="Notes"><MathToolbar textareaRef={textRef} value={text} setValue={setText} /><textarea ref={textRef} className="pp-input" style={{ width: "100%", padding: "9px 12px", fontSize: 14, minHeight: 110, resize: "vertical", fontFamily: "inherit" }} value={text} onChange={(e) => setText(e.target.value)} /></Field>
@@ -1532,7 +1603,7 @@ function EditNoteModal({ note, onClose, onSave }) {
         </Field>
       )}
       <button className="pp-btn pp-btn-primary" style={{ width: "100%", padding: "10px 0", opacity: canSave ? 1 : 0.5 }} disabled={!canSave}
-        onClick={async () => { setBusy(true); try { const ok = await onSave({ title: title.trim(), subject, grade, description: description.trim(), text: text.trim(), existing, added }); if (ok) onClose(); } finally { setBusy(false); } }}>
+        onClick={async () => { setBusy(true); try { const ok = await onSave({ title: title.trim(), subject, grade, academicYear: year, description: description.trim(), text: text.trim(), existing, added }); if (ok) onClose(); } finally { setBusy(false); } }}>
         {busy ? "Saving… please keep this open" : "Save changes"}
       </button>
     </Modal>
@@ -1600,7 +1671,7 @@ function NoteViewer({ note, saved, onToggleSaved, onEdit, onClose }) {
       <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "calc(8px + env(safe-area-inset-top)) 10px 8px", borderBottom: "1px solid var(--border)" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="pp-serif" style={{ fontSize: 16, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{note.title}</div>
-          <div style={{ display: "flex", gap: 6, marginTop: 3 }}><Tag text={note.subject} /><GradeTag text={note.grade} /></div>
+          <div style={{ display: "flex", gap: 6, marginTop: 3 }}><Tag text={note.subject} /><GradeTag text={note.grade} /><GradeTag text={note.academicYear} /></div>
         </div>
         {note.type === "image" && <button className="pp-btn pp-btn-ghost" style={btn} onClick={saveToPhotos} disabled={saving} aria-label="Save to camera roll"><Download size={14} /> {saving ? "…" : "Photos"}</button>}
         {onEdit && <button className="pp-btn pp-btn-ghost" style={btn} onClick={onEdit}><Pencil size={14} /></button>}
@@ -1679,6 +1750,7 @@ function fileTypeLabel(meta) {
 
 function FilesView({ files, user, onAddFile, onDeleteFile, onEditFile, onDownloadFile, lastFileId, setLastFileId, savedFileIds, onToggleSavedFile }) {
   const [showForm, setShowForm] = useState(false);
+  const [showBatch, setShowBatch] = useState(false);
   const [query, setQuery] = useState("");
   const [subject, setSubject] = useState("");
   const [grade, setGrade] = useState("");
@@ -1702,7 +1774,7 @@ function FilesView({ files, user, onAddFile, onDeleteFile, onEditFile, onDownloa
   return (
     <div>
       <FilterBar hideSubject hideGrade={!!user.grade} query={query} setQuery={setQuery} subject={subject} setSubject={setSubject} grade={grade} setGrade={setGrade} placeholder="Search files…"
-        extra={canUpload && <button className="pp-btn pp-btn-primary" style={{ padding: "9px 14px", fontSize: 13.5, display: "flex", alignItems: "center", gap: 6 }} onClick={() => setShowForm(true)}><Plus size={15} /> Upload file</button>} />
+        extra={canUpload && <><button className="pp-btn pp-btn-primary" style={{ padding: "9px 14px", fontSize: 13.5, display: "flex", alignItems: "center", gap: 6 }} onClick={() => setShowForm(true)}><Plus size={15} /> Upload file</button><button className="pp-btn pp-btn-ghost" style={{ padding: "9px 14px", fontSize: 13.5, display: "flex", alignItems: "center", gap: 6 }} onClick={() => setShowBatch(true)}><Upload size={15} /> Upload several</button></>} />
       <SubjectChips items={files} value={subject} onChange={setSubject} />
       {lastFile && (
         <ContinueBanner title={lastFile.title} subtitle={lastFile.subject}
@@ -1720,7 +1792,7 @@ function FilesView({ files, user, onAddFile, onDeleteFile, onEditFile, onDownloa
               <div key={f.id} id={`file-${f.id}`} className="pp-card" role="button" tabIndex={0}
                 onClick={open} onKeyDown={(e) => { if (e.key === "Enter") open(); }}
                 style={{ borderRadius: 16, padding: 0, overflow: "hidden", cursor: "pointer", display: "flex", flexDirection: "column", outline: f.id === lastFileId ? "2px solid var(--accent)" : "none", outlineOffset: 2 }}>
-                <NoteCover subject={f.subject} grade={f.grade} pages={0}>
+                <NoteCover subject={f.subject} grade={f.grade} year={f.academicYear} pages={0}>
                   <button className="pp-cover-btn" onClick={(e) => { e.stopPropagation(); onDownloadFile(f); }} aria-label="Download file" title="Download file"><Download size={14} /></button>
                   {canUpload && <button className="pp-cover-btn" onClick={(e) => { e.stopPropagation(); setEditId(f.id); }} aria-label="Edit" title="Edit"><Pencil size={14} /></button>}
                   {canUpload && <button className="pp-cover-btn" onClick={(e) => { e.stopPropagation(); if (window.confirm(`Delete "${f.title}"? You can undo for a few seconds afterwards.`)) onDeleteFile(f); }} aria-label="Delete file" title="Delete file"><Trash size={14} /></button>}
@@ -1749,7 +1821,82 @@ function FilesView({ files, user, onAddFile, onDeleteFile, onEditFile, onDownloa
       {openId && files.find((f) => f.id === openId) && (() => { const f = files.find((x) => x.id === openId); return <FileViewer file={f} onClose={() => setOpenId(null)} onDownload={onDownloadFile} />; })()}
       {editId && files.find((f) => f.id === editId) && (() => { const f = files.find((x) => x.id === editId); return <EditItemModal key={f.id} heading="Edit file" item={f} onClose={() => setEditId(null)} onSave={(patch) => onEditFile(f, patch)} />; })()}
       {showForm && <AddFileModal onClose={() => setShowForm(false)} onSubmit={async (payload, onProgress) => { const ok = await onAddFile(payload, onProgress); if (ok) setShowForm(false); }} />}
+      {showBatch && <BatchFileModal onClose={() => setShowBatch(false)} onUpload={onAddFile} />}
     </div>
+  );
+}
+
+/* Upload a whole chapter at once: same subject / grade / year for every file, each file keeps its own editable title. */
+function BatchFileModal({ onClose, onUpload }) {
+  const [rows, setRows] = useState([]);
+  const [subject, setSubject] = useState("");
+  const [grade, setGrade] = useState("");
+  const [year, setYear] = useState(lastUploadYear);
+  const [description, setDescription] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const MAX_FILES = 20;
+  const bad = (f) => !f.size || f.size > MAX_LIBRARY_FILE_BYTES;
+  const canSubmit = rows.length > 0 && subject && grade && !busy && rows.every((r) => r.title.trim() && !bad(r.file));
+
+  function pick(e) {
+    const picked = Array.from(e.target.files || []).slice(0, MAX_FILES - rows.length);
+    e.target.value = "";
+    if (!picked.length) return;
+    const g = guessMeta(picked.map((f) => f.name).join(" "));
+    setSubject((x) => x || g.subject);
+    setGrade((x) => x || g.grade);
+    if (g.year) setYear(g.year);
+    setRows((prev) => [...prev, ...picked.map((file, i) => ({ key: `${Date.now()}-${prev.length + i}`, file, title: titleFromFileName(file.name), desc: "" }))]);
+  }
+  const edit = (key, patch) => setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+
+  async function go() {
+    setBusy(true);
+    rememberUploadYear(year);
+    let done = 0;
+    for (const r of rows) {
+      setStatus(`Uploading ${done + 1} of ${rows.length}: ${r.title.trim()}… keep this open`);
+      const ok = await onUpload({ title: r.title.trim(), subject, grade, academicYear: year, description: (r.desc || description).trim(), file: r.file }, () => {});
+      if (!ok) { setStatus(`Stopped at "${r.title.trim()}". ${done} of ${rows.length} uploaded. Remove the finished ones and try again.`); setRows((prev) => prev.slice(done)); setBusy(false); return; }
+      done++;
+    }
+    setBusy(false);
+    onClose();
+  }
+
+  return (
+    <Modal title="Upload several files" onClose={() => { if (!busy) onClose(); }} wide>
+      <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 12 }}>Pick everything for one chapter. They all share the subject, grade and year below, and you can rename each one.</div>
+      <TwoUp>
+        <Field label="Subject"><SubjectSelect value={subject} onChange={setSubject} /></Field>
+        <Field label="Grade"><GradeSelect value={grade} onChange={setGrade} /></Field>
+      </TwoUp>
+      <Field label="Academic year"><YearSelect value={year} onChange={setYear} /></Field>
+      <Field label="Description for all (optional)">
+        <textarea className="pp-input" style={{ width: "100%", padding: "9px 12px", fontSize: 14, minHeight: 52, resize: "vertical", fontFamily: "inherit" }} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={600} placeholder="e.g. Chapter 4: Forces" disabled={busy} />
+      </Field>
+      <Field label={`Files (${rows.length} of ${MAX_FILES}, up to 25 MB each)`}>
+        <div className="pp-file-slot">
+          <div style={{ fontSize: 11.5, fontWeight: 600, color: "var(--muted)", marginBottom: 5, display: "flex", alignItems: "center", gap: 5 }}><Upload size={12} /> Choose files</div>
+          <input type="file" multiple onChange={pick} disabled={busy || rows.length >= MAX_FILES} className="pp-file-input" aria-label="Files to upload" />
+        </div>
+        {rows.map((r) => (
+          <div key={r.key} style={{ marginTop: 10, padding: 10, border: "1px solid var(--border)", borderRadius: 10 }}>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <input className="pp-input" style={{ flex: 1, minWidth: 0, padding: "7px 10px", fontSize: 14 }} value={r.title} onChange={(e) => edit(r.key, { title: e.target.value })} aria-label={`Title for ${r.file.name}`} maxLength={100} disabled={busy} />
+              <button type="button" className="pp-btn pp-btn-ghost" style={{ padding: 6, borderRadius: 999, flexShrink: 0 }} onClick={() => setRows((prev) => prev.filter((x) => x.key !== r.key))} aria-label={`Remove ${r.file.name}`} disabled={busy}><X size={14} /></button>
+            </div>
+            <input className="pp-input" style={{ width: "100%", marginTop: 6, padding: "6px 10px", fontSize: 13 }} value={r.desc} onChange={(e) => edit(r.key, { desc: e.target.value })} placeholder="Description (optional, overrides the one above)" aria-label={`Description for ${r.file.name}`} maxLength={600} disabled={busy} />
+            <div style={{ fontSize: 11.5, marginTop: 5, color: bad(r.file) ? "#8A3434" : "var(--muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.file.name} · {formatBytes(r.file.size)}{bad(r.file) ? (r.file.size ? " · too large" : " · empty") : ""}</div>
+          </div>
+        ))}
+      </Field>
+      {status && <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 10 }}>{status}</div>}
+      <button className="pp-btn pp-btn-primary" style={{ width: "100%", padding: "10px 0", opacity: canSubmit ? 1 : 0.5 }} disabled={!canSubmit} onClick={go}>
+        {busy ? "Uploading…" : `Upload ${rows.length || ""} file${rows.length === 1 ? "" : "s"}`}
+      </button>
+    </Modal>
   );
 }
 
@@ -1757,6 +1904,7 @@ function AddFileModal({ onClose, onSubmit }) {
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
   const [grade, setGrade] = useState("");
+  const [year, setYear] = useState(lastUploadYear);
   const [file, setFile] = useState(null);
   const [description, setDescription] = useState("");
   const [error, setError] = useState("");
@@ -1769,6 +1917,11 @@ function AddFileModal({ onClose, onSubmit }) {
     e.target.value = "";
     if (!f) return;
     setFile(f);
+    const g = guessMeta(f.name);
+    setTitle((t) => t || titleFromFileName(f.name));
+    setSubject((x) => x || g.subject);
+    setGrade((x) => x || g.grade);
+    if (g.year) setYear(g.year);
     if (!f.size) setError("That file is empty — pick another one.");
     else if (f.size > MAX_LIBRARY_FILE_BYTES) setError(`That file is ${formatBytes(f.size)} — the limit is ${formatBytes(MAX_LIBRARY_FILE_BYTES)}.`);
     else setError("");
@@ -1781,6 +1934,7 @@ function AddFileModal({ onClose, onSubmit }) {
         <Field label="Subject"><SubjectSelect value={subject} onChange={setSubject} /></Field>
         <Field label="Grade"><GradeSelect value={grade} onChange={setGrade} /></Field>
       </TwoUp>
+      <Field label="Academic year"><YearSelect value={year} onChange={setYear} /></Field>
       <DescriptionField value={description} onChange={setDescription} />
       <Field label="File (any type, up to 25 MB)">
         <div className="pp-file-slot">
@@ -1798,7 +1952,7 @@ function AddFileModal({ onClose, onSubmit }) {
       </Field>
       <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 12 }}>Large files are stored in parts and only downloaded when someone opens them. PDFs, images and text can preview here; other types download to open in the right app.</div>
       <button className="pp-btn pp-btn-primary" style={{ width: "100%", padding: "10px 0", opacity: canSubmit ? 1 : 0.5 }} disabled={!canSubmit}
-        onClick={async () => { setBusy(true); setProgress(0); try { await onSubmit({ title: title.trim(), subject, grade, description: description.trim(), file }, setProgress); } finally { setBusy(false); } }}>
+        onClick={async () => { setBusy(true); setProgress(0); try { rememberUploadYear(year); await onSubmit({ title: title.trim(), subject, grade, academicYear: year, description: description.trim(), file }, setProgress); } finally { setBusy(false); } }}>
         {busy ? `Uploading… ${progress}%` : "Upload file"}
       </button>
     </Modal>
@@ -1844,7 +1998,7 @@ function FileViewer({ file, onClose, onDownload }) {
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderBottom: "1px solid var(--border)" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="pp-serif" style={{ fontSize: 17, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{file.title}</div>
-          <div style={{ display: "flex", gap: 6, marginTop: 4, flexWrap: "wrap" }}><Tag text={file.subject} /><GradeTag text={file.grade} /></div>
+          <div style={{ display: "flex", gap: 6, marginTop: 4, flexWrap: "wrap" }}><Tag text={file.subject} /><GradeTag text={file.grade} /><GradeTag text={file.academicYear} /></div>
         </div>
         <button className="pp-btn pp-btn-ghost" style={{ padding: "7px 12px", fontSize: 13, display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }} onClick={() => onDownload(file)}>
           <Download size={14} /> Download
@@ -1946,19 +2100,19 @@ function SavedView({ notes, videos, files, lastNoteId, lastVideoId, lastFileId, 
         <>
           <BookmarkSection label="Notes" icon={BookOpen} items={savedNotes}>
             {savedNotes.map((n) => (
-              <BookmarkRow key={n.id} title={n.title} tags={<><Tag text={n.subject} /><GradeTag text={n.grade} /></>}
+              <BookmarkRow key={n.id} title={n.title} tags={<><Tag text={n.subject} /><GradeTag text={n.grade} /><GradeTag text={n.academicYear} /></>}
                 onOpen={() => onJump("notes", `note-${n.id}`)} onRemove={() => onToggleSavedNote(n.id)} />
             ))}
           </BookmarkSection>
           <BookmarkSection label="Videos" icon={VideoIcon} items={savedVideos}>
             {savedVideos.map((v) => (
-              <BookmarkRow key={v.id} title={v.title} tags={<><Tag text={v.subject} /><GradeTag text={v.grade} /></>}
+              <BookmarkRow key={v.id} title={v.title} tags={<><Tag text={v.subject} /><GradeTag text={v.grade} /><GradeTag text={v.academicYear} /></>}
                 onOpen={() => onJump("videos", `video-${v.id}`)} onRemove={() => onToggleSavedVideo(v.id)} />
             ))}
           </BookmarkSection>
           <BookmarkSection label="Files" icon={Folder} items={savedFiles}>
             {savedFiles.map((f) => (
-              <BookmarkRow key={f.id} title={f.title} tags={<><Tag text={f.subject} /><GradeTag text={f.grade} /></>}
+              <BookmarkRow key={f.id} title={f.title} tags={<><Tag text={f.subject} /><GradeTag text={f.grade} /><GradeTag text={f.academicYear} /></>}
                 onOpen={() => onJump("files", `file-${f.id}`)} onRemove={() => onToggleSavedFile(f.id)} />
             ))}
           </BookmarkSection>
@@ -4302,7 +4456,7 @@ function MainApp({ user, onChangeGrade, onSwitchRole, theme, setTheme }) {
   }
   async function editNote(note, v) {
     try {
-      const patch = { title: v.title, subject: v.subject, grade: v.grade, description: v.description };
+      const patch = { title: v.title, subject: v.subject, grade: v.grade, academicYear: v.academicYear || "", description: v.description };
       let removedIds = [];
       if (note.type === "text") patch.content = v.text;
       else {
@@ -4363,6 +4517,7 @@ function MainApp({ user, onChangeGrade, onSwitchRole, theme, setTheme }) {
         title: payload.title,
         subject: payload.subject,
         grade: payload.grade,
+        academicYear: payload.academicYear || "",
         description: payload.description || "",
         fileName: file.name,
         mimeType: guessMimeType(file),
