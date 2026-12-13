@@ -4771,7 +4771,8 @@ function ContactView({ isAdmin, feedback }) {
 
 // A symptom ending in * is a general one (tiredness, fever...) that several diseases share. It can be a true
 // symptom, but is never used as a wrong answer, so a wrong option is never secretly right.
-const DX = [
+// "aka" are the other names accepted when typing. "near" are related words that are NOT accepted, with a hint why.
+const DX_IGCSE = [
   { id: "cholera", name: "Cholera", aka: [], near: [["vibriocholerae", "That is the bacterium that causes it. The question asks for the disease."]], cat: "bacteria",
     clue: "I drank water from a flooded well last week.",
     sym: ["severe watery diarrhoea", "vomiting", "muscle cramps", "dehydration*"],
@@ -4799,7 +4800,7 @@ const DX = [
     treat: "Eat foods rich in vitamin C, such as citrus fruit and tomatoes." },
   { id: "rickets", name: "Rickets", aka: [], near: [["vitaminddeficiency", "That is the cause. The question asks for the disease."]], cat: "deficiency",
     clue: "I am a child who rarely plays outside in the sun and drinks very little milk.",
-    sym: ["soft, weak bones", "bowed legs", "bone pain", "slow growth*"],
+    sym: ["soft, weak bones", "bowed legs", "bone pain*", "slow growth*"],
     cause: "Not enough vitamin D (and calcium) for bones to harden properly.", spread: "Not infectious. It is a deficiency disease.",
     treat: "Vitamin D and calcium from oily fish, eggs and dairy foods, plus some sunlight." },
   { id: "kwashiorkor", name: "Kwashiorkor", aka: [], near: [["proteindeficiency", "That is the cause. The question asks for the disease."]], cat: "deficiency",
@@ -4812,23 +4813,220 @@ const DX = [
     sym: ["pale skin", "feeling tired all the time*", "getting out of breath easily*", "dizziness"],
     cause: "Not enough iron, so the blood makes too little haemoglobin.", spread: "Not infectious. It is a deficiency disease.",
     treat: "Iron-rich foods such as red meat and spinach, or iron tablets." },
-  { id: "diabetes", name: "Type 1 diabetes", aka: ["diabetes", "diabetes type 1", "type one diabetes"], near: [["type1", "Name the disease, not just the type."]], cat: "body",
-    clue: "I drink huge amounts of water and my blood glucose is always very high.",
+  { id: "diabetes1", name: "Type 1 diabetes", aka: ["diabetes type 1", "type one diabetes"], near: [["diabetes", "Which type? Type 1 or type 2."], ["type1", "Name the disease, not just the type."]], cat: "body",
+    clue: "I am slim and was diagnosed as a teenager. I drink huge amounts of water and my blood glucose is always very high.",
     sym: ["feeling extremely thirsty*", "passing urine very often", "high blood glucose", "feeling tired*", "losing weight without trying*"],
     cause: "The pancreas does not make enough insulin, so blood glucose stays too high.", spread: "Not infectious.",
     treat: "Insulin injections, a controlled diet and regular exercise." },
+  { id: "diabetes2", name: "Type 2 diabetes", aka: ["diabetes type 2", "type two diabetes"], near: [["diabetes", "Which type? Type 1 or type 2."], ["type2", "Name the disease, not just the type."]], cat: "body",
+    clue: "I am overweight, eat a lot of sugary food and rarely exercise. My body cells no longer respond well to insulin.",
+    sym: ["feeling extremely thirsty*", "passing urine very often", "high blood glucose", "feeling tired*"],
+    cause: "Body cells stop responding properly to insulin, so blood glucose stays high. Obesity and little exercise raise the risk.", spread: "Not infectious.",
+    treat: "A healthier diet, weight loss and exercise. Tablets, or sometimes insulin, if needed." },
   { id: "chd", name: "Coronary heart disease", aka: ["chd"], near: [["heartdisease", "Too general. The disease is coronary heart disease."], ["heartattack", "A heart attack is a result of it, not the name of the disease."], ["coronaryarterydisease", "Close, but the name to give here is coronary heart disease."]], cat: "body",
     clue: "I am 55, I smoke, I eat lots of fatty food and I hardly ever exercise.",
     sym: ["chest pain or pressure*", "pain spreading to the arm or jaw", "feeling out of breath*", "swollen ankles*", "a heart attack if an artery is fully blocked"],
     cause: "Fatty deposits (cholesterol) block the coronary arteries that supply the heart muscle.", spread: "Not infectious. Smoking, a fatty diet and little exercise raise the risk.",
     treat: "A healthy diet, exercise, stopping smoking, medicines, or surgery such as a stent or bypass." },
-  { id: "emphysema", name: "Emphysema", aka: [], near: [["copd", "COPD is a wider group of lung diseases. The disease here is emphysema."], ["chronicbronchitis", "That is a different lung disease. Think about damage to the alveoli."]], cat: "body",
-    clue: "I have smoked twenty cigarettes a day for thirty years.",
-    sym: ["constant breathlessness", "wheezing", "coughing up lots of mucus", "struggling to breathe even when resting", "a tight chest*"],
+  { id: "emphysema", name: "Emphysema", aka: [], near: [["copd", "COPD is a wider group of lung diseases. The disease here is emphysema."], ["chronicbronchitis", "That is a different lung disease. Think about damage to the alveoli."]], cat: "lung",
+    clue: "I have smoked twenty cigarettes a day for thirty years and my breathing is getting worse and worse.",
+    sym: ["constant breathlessness", "wheezing", "struggling to breathe even when resting", "a tight chest*"],
     cause: "Smoking damages the walls of the alveoli, so there is less surface area for gas exchange.", spread: "Not infectious.",
-    treat: "Stop smoking. Inhalers and extra oxygen help, but the lung damage cannot be reversed." }
+    treat: "Stop smoking. Inhalers and extra oxygen help, but the lung damage cannot be reversed." },
+  { id: "bronchitis", name: "Chronic bronchitis", aka: ["bronchitis"], near: [["emphysema", "That is a different lung disease. Think about mucus and damaged cilia."]], cat: "lung",
+    clue: "I smoke heavily and have a 'smoker's cough' that brings up lots of phlegm every morning.",
+    sym: ["a persistent cough with mucus*", "wheezing", "frequent chest infections*", "shortness of breath*"],
+    cause: "Smoking: tar damages the cilia and makes the lining of the bronchi produce too much mucus.", spread: "Not infectious.",
+    treat: "Stop smoking. Medicines can open the airways, but the damage to the airways cannot be fully reversed." },
+  { id: "lungcancer", name: "Lung cancer", aka: [], near: [["cancer", "Too general. Which organ is affected?"]], cat: "lung",
+    clue: "I have smoked for decades. I have a cough that will not go away and a shadow showed up on my chest X-ray.",
+    sym: ["a cough that lasts for weeks*", "coughing up blood*", "chest pain*", "weight loss*", "shortness of breath*", "a tumour showing on an X-ray"],
+    cause: "Chemicals in tobacco smoke (such as tar) cause mutations, so lung cells divide uncontrollably and form a tumour.", spread: "Not infectious. Not smoking prevents most cases.",
+    treat: "Surgery, radiotherapy and chemotherapy." },
+  { id: "sickle", name: "Sickle cell anaemia", aka: ["sickle cell", "sickle cell disease", "sickle cell anemia"], near: [], cat: "genetic",
+    clue: "Both my parents are healthy carriers, my red blood cells look curved like sickles, and my family comes from a region where malaria is common.",
+    sym: ["painful episodes in the bones and joints*", "tiredness*", "pale skin", "shortness of breath*", "swollen hands and feet*"],
+    cause: "A mutation in the haemoglobin gene (a recessive allele) makes abnormal haemoglobin, so red blood cells become sickle-shaped and carry less oxygen.", spread: "Inherited from parents. Not infectious. Carriers are more resistant to malaria.",
+    treat: "Pain relief, blood transfusions and drugs to control it. A bone marrow transplant can cure some patients." },
+  { id: "cf", name: "Cystic fibrosis", aka: ["cf"], near: [], cat: "genetic",
+    clue: "I have had chest infections since I was a baby. My parents are both healthy carriers.",
+    sym: ["thick, sticky mucus in the lungs*", "frequent chest infections*", "difficulty digesting food", "poor growth*", "a cough that lasts for weeks*"],
+    cause: "A faulty recessive allele of a gene means the mucus becomes thick and sticky.", spread: "Inherited. A child gets it only if both parents pass on the faulty allele. Not infectious.",
+    treat: "Physiotherapy to clear mucus, antibiotics for infections and enzyme tablets to help digestion." }
 ];
-DX.forEach((d) => { d.syms = d.sym.map((t) => ({ t: t.replace(/\*$/, ""), g: t.endsWith("*") })); });
+
+const DX_ALEVEL = [
+  { id: "cholera", name: "Cholera", aka: [], near: [["vibriocholerae", "That is the bacterium that causes it. The question asks for the disease."]], cat: "bacteria",
+    clue: "I drank water from a flooded well. I am producing huge volumes of pale, watery stools.",
+    sym: ["severe watery diarrhoea", "vomiting", "muscle cramps", "dehydration*"],
+    cause: "Vibrio cholerae. Its toxin makes the cells lining the gut secrete chloride ions, so water leaves the cells by osmosis into the gut.", spread: "Water or food contaminated with faeces. Not passed by direct contact.",
+    treat: "Oral rehydration solution (glucose and salts, using sodium-glucose co-transport). Clean water and sewage treatment control it." },
+  { id: "malaria", name: "Malaria", aka: [], near: [["plasmodium", "Plasmodium is the organism that causes it. The question asks for the disease."]], cat: "protist",
+    clue: "I came back from a tropical country and my fever returns in waves every few days.",
+    sym: ["recurring high fever*", "shivering and chills", "a headache", "sweating*", "tiredness*"],
+    cause: "Plasmodium, a protoctist. It multiplies in liver cells and then bursts out of red blood cells.", spread: "The Anopheles mosquito acts as the vector, passing Plasmodium in its saliva.",
+    treat: "Antimalarial drugs. Control the vector with nets, insecticides and by draining breeding sites. Sickle cell carriers are more resistant." },
+  { id: "tb", name: "Tuberculosis", aka: ["tb"], near: [], cat: "bacteria",
+    clue: "I live in a crowded city and have had a cough and night sweats for months.",
+    sym: ["a cough that lasts for weeks*", "coughing up blood", "night sweats*", "weight loss*", "fever*", "chest pain*"],
+    cause: "Mycobacterium tuberculosis (and M. bovis from infected cattle).", spread: "Airborne droplets from coughs and sneezes. Overcrowding and a weak immune system raise the risk.",
+    treat: "A long course of several antibiotics. Stopping early lets resistant strains develop. The BCG vaccine gives some protection." },
+  { id: "hiv", name: "HIV/AIDS", aka: ["hiv", "aids"], near: [], cat: "virus",
+    clue: "My helper T cell count is falling and I keep catching infections that healthy people fight off easily.",
+    sym: ["swollen glands", "catching infections again and again", "weight loss*", "tiredness*", "a flu-like illness at first"],
+    cause: "HIV, a retrovirus. It uses reverse transcriptase to copy its RNA into DNA inside helper T cells, which it destroys.", spread: "Body fluids: unprotected sex, shared needles, infected blood, and from mother to baby. Not by casual contact.",
+    treat: "Antiretroviral drugs. There is no vaccine, partly because the virus mutates so fast." },
+  { id: "measles", name: "Measles", aka: [], near: [["mmr", "That is the vaccine. The question asks for the disease."]], cat: "virus",
+    clue: "I was never vaccinated. I have a high temperature, red eyes and a rash that started on my face.",
+    sym: ["a red rash that spreads", "a high fever*", "red, watery eyes", "small white spots inside the mouth", "a runny nose*"],
+    cause: "The measles virus.", spread: "Airborne droplets from coughs and sneezes. Very infectious.",
+    treat: "No specific cure. The MMR vaccine prevents it, and herd immunity protects people who cannot be vaccinated." },
+  { id: "vcjd", name: "Variant CJD", aka: ["vcjd", "cjd", "bse"], near: [], cat: "prion",
+    clue: "I ate beef from cattle with BSE years ago. Now I have memory loss, mood changes and trouble with balance.",
+    sym: ["memory loss", "changes in mood and personality", "involuntary jerky movements", "difficulty walking and speaking", "loss of coordination*"],
+    cause: "A prion, an abnormally folded protein that makes normal proteins fold the wrong way, damaging the brain.", spread: "Eating beef from cattle with BSE.",
+    treat: "No cure. Banning infected material from the food chain prevents it." },
+  { id: "chd", name: "Coronary heart disease", aka: ["chd"], near: [["atherosclerosis", "That is the process that causes it. The question asks for the disease."], ["heartattack", "A heart attack is a result of it, not the name of the disease."]], cat: "body",
+    clue: "I have high blood pressure and high LDL cholesterol. I smoke and I have chest pain when I climb stairs.",
+    sym: ["chest pain on exertion", "pain spreading to the arm or jaw", "feeling out of breath*", "swollen ankles*", "a heart attack if an artery is fully blocked"],
+    cause: "Atheroma (fatty plaques) builds up in the coronary arteries, narrowing them and starving heart muscle of oxygen. Clots can block them completely.", spread: "Not infectious. Smoking, high blood pressure and high LDL cholesterol raise the risk.",
+    treat: "Statins, aspirin, blood pressure drugs, diet and exercise, and surgery such as a bypass or stent." },
+  { id: "emphysema", name: "Emphysema", aka: [], near: [["copd", "COPD is a wider group of lung diseases. The disease here is emphysema."]], cat: "lung",
+    clue: "I smoked for thirty years. I feel as if I can never get enough air.",
+    sym: ["constant breathlessness", "wheezing", "struggling to breathe even when resting", "a tight chest*"],
+    cause: "Smoke triggers white blood cells to release elastase, which breaks down elastic fibres in the alveoli walls, so less surface area is left for gas exchange.", spread: "Not infectious.",
+    treat: "Stop smoking, inhalers and extra oxygen. The damage cannot be reversed." },
+  { id: "lungcancer", name: "Lung cancer", aka: [], near: [["cancer", "Too general. Which organ is affected?"]], cat: "lung",
+    clue: "I smoked for decades. I have been coughing up blood and my chest X-ray shows a mass.",
+    sym: ["a cough that lasts for weeks*", "coughing up blood*", "chest pain*", "weight loss*", "shortness of breath*", "a tumour showing on an X-ray"],
+    cause: "Carcinogens in tobacco smoke cause mutations in genes controlling cell division, so cells divide uncontrollably and form a tumour.", spread: "Not infectious.",
+    treat: "Surgery, radiotherapy and chemotherapy. Not smoking prevents most cases." },
+  { id: "diabetes1", name: "Type 1 diabetes", aka: ["diabetes type 1", "type one diabetes"], near: [["diabetes", "Which type? Type 1 or type 2."]], cat: "body",
+    clue: "I was diagnosed as a child. My own immune system has destroyed the cells in my pancreas that make insulin.",
+    sym: ["feeling extremely thirsty*", "passing urine very often", "high blood glucose", "feeling tired*", "losing weight without trying*"],
+    cause: "An autoimmune attack destroys the beta cells of the islets of Langerhans, so little or no insulin is made.", spread: "Not infectious.",
+    treat: "Insulin injections or a pump, plus monitoring blood glucose and controlling diet." },
+  { id: "diabetes2", name: "Type 2 diabetes", aka: ["diabetes type 2", "type two diabetes"], near: [["diabetes", "Which type? Type 1 or type 2."]], cat: "body",
+    clue: "I am overweight and middle-aged. I make insulin, but my cells no longer respond to it properly.",
+    sym: ["feeling extremely thirsty*", "passing urine very often", "high blood glucose", "feeling tired*"],
+    cause: "Target cells lose sensitivity to insulin (fewer or less responsive receptors), so glucose stays high in the blood. Obesity is a major risk factor.", spread: "Not infectious.",
+    treat: "A healthier diet, weight loss and exercise. Drugs that improve insulin sensitivity, and sometimes insulin." },
+  { id: "sickle", name: "Sickle cell anaemia", aka: ["sickle cell", "sickle cell disease", "sickle cell anemia"], near: [], cat: "genetic",
+    clue: "I am homozygous for a mutated haemoglobin allele. My red blood cells become curved when oxygen is low.",
+    sym: ["painful episodes in the bones and joints*", "tiredness*", "pale skin", "shortness of breath*", "swollen hands and feet*"],
+    cause: "A point mutation changes one amino acid in the beta globin chain, so haemoglobin sticks together at low oxygen and distorts red blood cells.", spread: "Inherited (codominant/recessive allele). Heterozygotes are more resistant to malaria, so the allele is common where malaria is.",
+    treat: "Pain relief, blood transfusions and drugs. A bone marrow transplant can cure some patients." },
+  { id: "cf", name: "Cystic fibrosis", aka: ["cf"], near: [], cat: "genetic",
+    clue: "My skin tastes very salty and I have had lung infections since I was a baby. My parents are healthy.",
+    sym: ["thick, sticky mucus in the lungs*", "frequent chest infections*", "difficulty digesting food", "salty-tasting skin", "poor growth*"],
+    cause: "A recessive allele of the CFTR gene makes a faulty chloride ion channel, so mucus is thick and sticky and the pancreas ducts block.", spread: "Inherited. Both parents must be carriers for a child to have a 1 in 4 chance. Not infectious.",
+    treat: "Physiotherapy, antibiotics, enzyme tablets and a high-energy diet. Gene therapy is being researched." },
+  { id: "huntington", name: "Huntington's disease", aka: ["huntingtons disease", "huntington disease", "huntingtons"], near: [], cat: "genetic",
+    clue: "I am 40. My father had the same problem. I have started to make jerky movements I cannot control, and my memory is getting worse.",
+    sym: ["involuntary jerky movements", "memory loss", "changes in mood and personality", "difficulty walking and speaking"],
+    cause: "A dominant allele of the HTT gene with extra repeats of a three-base sequence, which damages nerve cells in the brain.", spread: "Inherited. A child of an affected parent has a 50% chance of inheriting it. Symptoms usually start in adulthood.",
+    treat: "No cure. Drugs and therapy can ease the symptoms." },
+  { id: "haemophilia", name: "Haemophilia", aka: ["hemophilia"], near: [], cat: "genetic",
+    clue: "I am a boy. When I cut myself the bleeding will not stop, and my joints swell after small bumps. My mother is a healthy carrier.",
+    sym: ["bleeding that is slow to stop*", "bruising easily", "swollen, painful joints from internal bleeding*", "frequent nosebleeds"],
+    cause: "A recessive sex-linked allele on the X chromosome means a blood clotting factor (such as factor VIII) is missing.", spread: "Inherited, mostly affecting males. Not infectious.",
+    treat: "Injections of the missing clotting factor." },
+  { id: "down", name: "Down syndrome", aka: ["downs syndrome", "down's syndrome", "trisomy 21"], near: [], cat: "chromosome",
+    clue: "My karyotype shows 47 chromosomes. I have three copies of chromosome 21.",
+    sym: ["learning difficulties*", "low muscle tone", "a flattened facial profile", "heart defects"],
+    cause: "Non-disjunction during meiosis gives the egg or sperm an extra copy of chromosome 21. The risk rises with the mother's age.", spread: "Usually not inherited. It is not infectious.",
+    treat: "No cure. Medical care, education and therapy support the person throughout life." }
+];
+
+const DX_AP = [
+  { id: "sickle", name: "Sickle cell anemia", aka: ["sickle cell", "sickle cell disease", "sickle cell anaemia"], near: [], cat: "genetic",
+    clue: "I have two copies of a mutated beta globin allele. My red blood cells become crescent-shaped.",
+    sym: ["painful crises in the joints and bones*", "tiredness*", "swelling of the hands and feet", "shortness of breath*", "red blood cells shaped like crescents"],
+    cause: "A point mutation replaces one amino acid in hemoglobin, so it clumps at low oxygen and distorts red blood cells.", spread: "Autosomal recessive inheritance. Heterozygotes have an advantage against malaria (heterozygote advantage).",
+    treat: "Pain relief, transfusions and drugs. A bone marrow transplant can cure some patients." },
+  { id: "cf", name: "Cystic fibrosis", aka: ["cf"], near: [], cat: "genetic",
+    clue: "My skin tastes salty and I get frequent lung infections. Neither of my parents has the disease.",
+    sym: ["thick, sticky mucus in the lungs*", "frequent lung infections*", "trouble digesting food", "salty-tasting skin", "poor growth*"],
+    cause: "A mutation in the CFTR gene produces a faulty chloride ion channel protein.", spread: "Autosomal recessive. Two carrier parents have a 25% chance of an affected child.",
+    treat: "Chest physiotherapy, antibiotics and digestive enzyme supplements." },
+  { id: "huntington", name: "Huntington's disease", aka: ["huntingtons disease", "huntington disease", "huntingtons"], near: [], cat: "genetic",
+    clue: "I am 38 and my father has the same condition. My symptoms began in adulthood.",
+    sym: ["involuntary jerky movements", "memory loss", "mood changes", "trouble walking and speaking"],
+    cause: "A dominant allele with an expanded repeat of a three-base sequence damages neurons in the brain.", spread: "Autosomal dominant. A child of an affected parent has a 50% chance of inheriting it.",
+    treat: "No cure. Treatment manages symptoms." },
+  { id: "taysachs", name: "Tay-Sachs disease", aka: ["tay sachs", "taysachs"], near: [], cat: "genetic",
+    clue: "I am a baby who was developing normally, but now I have lost the ability to sit up, and I startle very strongly at sounds.",
+    sym: ["loss of motor skills", "an exaggerated startle response", "loss of vision", "seizures*"],
+    cause: "A recessive mutation means the enzyme hexosaminidase A is missing, so lipids build up in nerve cells and destroy them.", spread: "Autosomal recessive inheritance.",
+    treat: "No cure. Care focuses on comfort." },
+  { id: "down", name: "Down syndrome", aka: ["downs syndrome", "down's syndrome", "trisomy 21"], near: [], cat: "chromosome",
+    clue: "My karyotype shows three copies of chromosome 21.",
+    sym: ["learning difficulties*", "low muscle tone", "a flattened facial profile", "heart defects"],
+    cause: "Nondisjunction during meiosis produces a gamete with an extra copy of chromosome 21 (trisomy 21).", spread: "Usually not inherited. Risk rises with maternal age.",
+    treat: "No cure. Medical care and education support development." },
+  { id: "turner", name: "Turner syndrome", aka: ["turners syndrome", "turner's syndrome", "monosomy x"], near: [], cat: "chromosome",
+    clue: "I am a girl and my karyotype shows only one X chromosome (XO).",
+    sym: ["short height", "infertility", "a webbed neck", "delayed puberty"],
+    cause: "Nondisjunction means a female has only one X chromosome (monosomy).", spread: "Not usually inherited.",
+    treat: "Growth hormone and estrogen treatment." },
+  { id: "klinefelter", name: "Klinefelter syndrome", aka: ["klinefelters syndrome", "klinefelter's syndrome", "xxy"], near: [], cat: "chromosome",
+    clue: "I am a male and my karyotype shows XXY.",
+    sym: ["tall height with long limbs", "small testes", "low testosterone", "infertility"],
+    cause: "Nondisjunction gives a male an extra X chromosome (XXY).", spread: "Not usually inherited.",
+    treat: "Testosterone replacement therapy." },
+  { id: "hemophilia", name: "Hemophilia", aka: ["haemophilia"], near: [], cat: "genetic",
+    clue: "I am a boy. My bleeding will not stop and my joints swell. My mother is a carrier.",
+    sym: ["bleeding that is slow to stop*", "bruising easily", "swollen, painful joints from internal bleeding*", "frequent nosebleeds"],
+    cause: "An X-linked recessive allele means a blood clotting factor is missing.", spread: "X-linked recessive inheritance, so it affects males more often.",
+    treat: "Injections of the missing clotting factor." },
+  { id: "colorblind", name: "Red-green color blindness", aka: ["color blindness", "colour blindness", "red green color blindness", "red-green colour blindness"], near: [], cat: "genetic",
+    clue: "I am a man. I otherwise feel completely healthy, but I cannot tell red from green. My mother's father had the same.",
+    sym: ["difficulty telling red from green", "confusing red and green traffic lights", "otherwise normal vision and health", "trouble reading the numbers in colored dot tests"],
+    cause: "An X-linked recessive allele leads to faulty light-sensing pigments in cone cells.", spread: "X-linked recessive inheritance, so it is more common in males.",
+    treat: "No cure. Special lenses or apps can help." },
+  { id: "pku", name: "Phenylketonuria", aka: ["pku"], near: [], cat: "genetic",
+    clue: "My newborn heel-prick screening test came back positive.",
+    sym: ["learning difficulties if untreated*", "seizures*", "a musty body odor", "lighter skin and hair"],
+    cause: "A recessive mutation means the enzyme phenylalanine hydroxylase does not work, so phenylalanine builds up and damages the brain.", spread: "Autosomal recessive inheritance.",
+    treat: "A lifelong diet low in phenylalanine." },
+  { id: "diabetes1", name: "Type 1 diabetes", aka: ["diabetes type 1", "type one diabetes"], near: [["diabetes", "Which type? Type 1 or type 2."]], cat: "body",
+    clue: "I was diagnosed as a child. My immune system attacked the beta cells in my pancreas.",
+    sym: ["feeling extremely thirsty*", "passing urine very often", "high blood glucose", "feeling tired*", "losing weight without trying*"],
+    cause: "An autoimmune attack destroys the beta cells that make insulin, so the negative feedback loop controlling blood glucose fails.", spread: "Not infectious.",
+    treat: "Insulin injections and monitoring blood glucose." },
+  { id: "diabetes2", name: "Type 2 diabetes", aka: ["diabetes type 2", "type two diabetes"], near: [["diabetes", "Which type? Type 1 or type 2."]], cat: "body",
+    clue: "I am overweight and my cells have stopped responding to insulin.",
+    sym: ["feeling extremely thirsty*", "passing urine very often", "high blood glucose", "feeling tired*"],
+    cause: "Target cells become resistant to insulin: the insulin receptor signal is weak, so glucose uptake falls and blood glucose stays high.", spread: "Not infectious. Obesity and little exercise raise the risk.",
+    treat: "Diet, exercise and weight loss. Medicines, and sometimes insulin." },
+  { id: "cholera", name: "Cholera", aka: [], near: [["vibriocholerae", "That is the bacterium that causes it. The question asks for the disease."]], cat: "bacteria",
+    clue: "I drank contaminated water. I am losing huge amounts of watery stool.",
+    sym: ["severe watery diarrhea", "vomiting", "muscle cramps", "dehydration*"],
+    cause: "A toxin from Vibrio cholerae locks a G protein in its active state, so cAMP stays high and chloride ions and water pour into the gut.", spread: "Water or food contaminated with feces.",
+    treat: "Oral rehydration solution. Clean water and sewage treatment prevent it." },
+  { id: "hiv", name: "HIV/AIDS", aka: ["hiv", "aids"], near: [], cat: "virus",
+    clue: "My helper T cell count is falling and I keep getting infections that healthy people normally fight off.",
+    sym: ["swollen lymph nodes", "catching infections again and again", "weight loss*", "tiredness*"],
+    cause: "HIV is a retrovirus. Reverse transcriptase makes DNA from its RNA, and the DNA joins the host genome in helper T cells.", spread: "Body fluids: unprotected sex, shared needles, infected blood, and from mother to baby.",
+    treat: "Antiretroviral drugs, including reverse transcriptase inhibitors." },
+  { id: "influenza", name: "Influenza", aka: ["flu", "the flu"], near: [], cat: "virus",
+    clue: "It is winter and half my class has the same illness. Each year I need a new vaccine.",
+    sym: ["a sudden high fever*", "muscle aches", "chills", "a sore throat", "a cough that lasts for weeks*"],
+    cause: "The influenza virus, an RNA virus. Mutations (antigenic drift) and reassortment (antigenic shift) of its surface proteins hemagglutinin and neuraminidase let it avoid immunity.", spread: "Airborne droplets.",
+    treat: "A yearly vaccine matched to circulating strains. Antiviral drugs and rest." },
+  { id: "cancer", name: "Cancer", aka: [], near: [], cat: "cancer",
+    clue: "A biopsy shows cells dividing without control and a lump forming. Genes such as p53 are mutated.",
+    sym: ["a lump or tumor", "unexplained weight loss*", "constant tiredness*", "unusual bleeding*"],
+    cause: "Mutations in proto-oncogenes and tumor suppressor genes (such as p53) break the controls on the cell cycle, so cells divide uncontrollably.", spread: "Not infectious. Tumor cells can spread to other tissues (metastasis).",
+    treat: "Surgery, radiotherapy and chemotherapy." }
+];
+
+const GAME_COURSES = [
+  { id: "igcse", label: "IGCSE Biology", blurb: "Diseases from IGCSE Biology: infections, deficiencies, smoking, diabetes and inherited disorders.", dx: DX_IGCSE },
+  { id: "alevel", label: "A Level Biology", blurb: "A Level diseases, with the biology behind them: toxins, retroviruses, prions and genetics.", dx: DX_ALEVEL },
+  { id: "ap", label: "AP Biology", blurb: "Diseases and disorders AP Biology uses as examples: genetics, chromosomes, cell signalling and viruses.", dx: DX_AP }
+];
+[DX_IGCSE, DX_ALEVEL, DX_AP].forEach((list) => list.forEach((d) => { d.syms = d.sym.map((t) => ({ t: t.replace(/\*$/, ""), g: t.endsWith("*") })); }));
 const GM_ROUNDS = 8;
 const GM_SKIN = ["#F2C9A5", "#DDA877", "#B07A52", "#7A4B2E"];
 const GM_SHIRT = ["#4F8FD9", "#E07A5F", "#6BBF8A", "#F2B134", "#9B7ED9"];
@@ -4854,8 +5052,8 @@ function gmNearMiss(input, d) {
   const hit = (d.near || []).find(([k]) => k === x);
   return hit ? hit[1] : "";
 }
-function gmBuildRound(mode, d) {
-  const others = DX.filter((o) => o.id !== d.id);
+function gmBuildRound(mode, d, pool) {
+  const others = pool.filter((o) => o.id !== d.id);
   if (mode === "diagnose") {
     const specific = gmShuffle(d.syms.filter((s) => !s.g)), general = gmShuffle(d.syms.filter((s) => s.g));
     const shown = gmShuffle([...specific.slice(0, 2), ...gmShuffle([...specific.slice(2), ...general])].slice(0, 3)).map((s) => s.t);
@@ -4890,8 +5088,13 @@ function GmPerson({ skin, shirt, hair, mood, doctor }) {
   );
 }
 
+function gmWeakKey(course) { return `preplist:gameWeak:${course}`; }
+function gmReadWeak(course) { const v = readLocal(gmWeakKey(course), []); return Array.isArray(v) ? v : []; }
+function gmWriteWeak(course, ids) { try { localStorage.setItem(gmWeakKey(course), JSON.stringify(ids)); } catch { /* optional */ } }
+
 function GameModeView() {
   const reduced = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const [course, setCourse] = useState(null);
   const [screen, setScreen] = useState("menu");
   const [mode, setMode] = useState("diagnose");
   const [queue, setQueue] = useState([]);
@@ -4907,49 +5110,95 @@ function GameModeView() {
   const [picked, setPicked] = useState([]);
   const [result, setResult] = useState(null);
   const [note, setNote] = useState("");
-  const [missed, setMissed] = useState([]);
-  const [best, setBest] = useLocalState("preplist:gameBest", 0);
+  const [review, setReview] = useState([]);
+  const [rightCount, setRightCount] = useState(0);
+  const [weakTick, setWeakTick] = useState(0);
+  const [best, setBest] = useLocalState("preplist:gameBest", {});
   const timer = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
+  const pool = course ? course.dx : [];
   const d = queue[idx];
+  const weakIds = useMemo(() => (course ? gmReadWeak(course.id) : []), [course, weakTick, screen]);
+  const bestHere = (course && best && best[course.id]) || 0;
 
   function begin(i, q, m) {
     const dis = q[i];
-    setIdx(i); setRound(gmBuildRound(m, dis)); setResult(null); setNote(""); setText(""); setPicked([]);
+    setIdx(i); setRound(gmBuildRound(m, dis, pool)); setResult(null); setNote(""); setText(""); setPicked([]);
     setLook({ skin: gmPick(GM_SKIN), shirt: gmPick(GM_SHIRT), hair: gmPick(GM_HAIR) });
     setPhase("walking");
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setPhase("ask"), reduced ? 300 : 2300);
   }
-  function start(m) {
-    const q = gmShuffle(DX).slice(0, GM_ROUNDS);
-    setMode(m); setQueue(q); setLives(3); setScore(0); setStreak(0); setMissed([]); setScreen("play");
+  function start(m, onlyWeak) {
+    const n = Math.min(GM_ROUNDS, pool.length);
+    let q;
+    if (onlyWeak) {
+      const weak = gmShuffle(pool.filter((x) => weakIds.includes(x.id)));
+      q = [...weak, ...gmShuffle(pool.filter((x) => !weakIds.includes(x.id)))].slice(0, Math.max(n, 1));
+      q = q.slice(0, Math.max(Math.min(weak.length, n), Math.min(4, n)));
+    } else q = gmShuffle(pool).slice(0, n);
+    setMode(m); setQueue(q); setLives(3); setScore(0); setStreak(0); setReview([]); setRightCount(0); setScreen("play");
     begin(0, q, m);
   }
-  function finish(ok, points) {
-    if (ok) { setScore((s) => s + points); setStreak((s) => s + 1); } else { setLives((l) => l - 1); setStreak(0); setMissed((m) => [...m, d]); }
-    setResult({ ok, points });
+  function markWeak(id, bad) {
+    const cur = gmReadWeak(course.id);
+    const nextIds = bad ? (cur.includes(id) ? cur : [...cur, id]) : cur.filter((x) => x !== id);
+    gmWriteWeak(course.id, nextIds); setWeakTick((t) => t + 1);
+  }
+  function finish(ok, points, extra) {
+    if (ok) { setScore((s) => s + points); setStreak((s) => s + 1); setRightCount((c) => c + 1); } else { setLives((l) => l - 1); setStreak(0); }
+    if (!ok || (extra && extra.shaky)) setReview((r) => [...r, { d, shaky: !!(extra && extra.shaky), missedSyms: (extra && extra.missedSyms) || [], wrongSyms: (extra && extra.wrongSyms) || [], typed: (extra && extra.typed) || "" }]);
+    markWeak(d.id, !ok || !!(extra && extra.shaky));
+    setResult({ ok, points, partial: !!(extra && extra.shaky) });
     setPhase("result");
   }
-  function answerChoice(id) { if (phase !== "ask") return; setNote(""); const ok = id === d.id; finish(ok, 10 + Math.min(streak, 3) * 2); }
-  function answerText() { if (phase !== "ask" || !text.trim()) return; const ok = gmMatches(text, d); setNote(ok ? "" : gmNearMiss(text, d)); finish(ok, 10 + Math.min(streak, 3) * 2 + 3); }
+  function answerChoice(id) { if (phase !== "ask") return; setNote(""); finish(id === d.id, 10 + Math.min(streak, 3) * 2); }
+  function answerText() {
+    if (phase !== "ask" || !text.trim()) return;
+    const ok = gmMatches(text, d);
+    setNote(ok ? "" : gmNearMiss(text, d));
+    finish(ok, 10 + Math.min(streak, 3) * 2 + 3, { typed: text.trim() });
+  }
   function answerSymptoms() {
     if (phase !== "ask" || picked.length === 0) return;
-    const mistakes = round.options.filter((o) => (o.ok && !picked.includes(o.t)) || (!o.ok && picked.includes(o.t))).length;
+    const missedSyms = round.options.filter((o) => o.ok && !picked.includes(o.t)).map((o) => o.t);
+    const wrongSyms = round.options.filter((o) => !o.ok && picked.includes(o.t)).map((o) => o.t);
+    const mistakes = missedSyms.length + wrongSyms.length;
     if (mistakes === 0) finish(true, 10 + Math.min(streak, 3) * 2);
-    else if (mistakes === 1) { setScore((s) => s + 5); setResult({ ok: true, points: 5, partial: true }); setPhase("result"); }
-    else finish(false, 0);
+    else if (mistakes === 1) finish(true, 5, { shaky: true, missedSyms, wrongSyms });
+    else finish(false, 0, { missedSyms, wrongSyms });
   }
   function next() {
     const over = lives <= 0 || idx + 1 >= queue.length;
     setPhase("leaving");
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
-      if (over) { setScreen("over"); setBest((b) => Math.max(b || 0, score)); }
+      if (over) { setScreen("over"); setBest((b) => ({ ...(b || {}), [course.id]: Math.max((b && b[course.id]) || 0, score) })); }
       else begin(idx + 1, queue, mode);
     }, reduced ? 100 : 850);
   }
   const togglePick = (t) => { if (phase === "ask") setPicked((p) => (p.includes(t) ? p.filter((x) => x !== t) : [...p, t])); };
+
+  if (!course) {
+    return (
+      <div>
+        <div className="pp-serif" style={{ fontSize: 26, fontWeight: 700 }}>Game Mode</div>
+        <div className="pp-sub" style={{ margin: "4px 0 16px", fontSize: 14 }}>Pick your course, then diagnose patients to learn the diseases.</div>
+        <div className="pp-home-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>
+          {GAME_COURSES.map((c) => (
+            <button key={c.id} className="pp-card pp-tile" onClick={() => { setCourse(c); setScreen("menu"); }}>
+              <span className="pp-tile-ic"><Sparkles size={20} /></span>
+              <span>
+                <span style={{ display: "block", fontSize: 16, fontWeight: 700 }}>{c.label}</span>
+                <span className="pp-sub" style={{ display: "block", fontSize: 12.5, marginTop: 3 }}>{c.blurb}</span>
+                <span className="pp-sub" style={{ display: "block", fontSize: 12, marginTop: 6 }}>{c.dx.length} diseases</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   const hearts = <span aria-label={`${Math.max(0, lives)} lives left`} style={{ letterSpacing: 2, color: "#E5484D", fontSize: 18 }}>{"♥".repeat(Math.max(0, lives))}<span style={{ color: "color-mix(in srgb, var(--text) 18%, transparent)" }}>{"♥".repeat(Math.max(0, 3 - Math.max(0, lives)))}</span></span>;
   const mood = phase === "result" ? (result && result.ok ? "happy" : "sad") : phase === "walking" || phase === "leaving" ? "walk" : "sick";
@@ -4958,26 +5207,41 @@ function GameModeView() {
     : mode === "diagnose" ? `Doctor, I have ${round ? round.shown.join(", ").replace(/, ([^,]*)$/, " and $1") : ""}.` : d ? `Doctor, I think I have ${d.name}!` : "";
 
   if (screen === "menu" || screen === "over") {
+    const weakNames = pool.filter((x) => weakIds.includes(x.id));
     return (
       <div>
-        <div className="pp-card pp-sec" style={{ marginBottom: 14, borderColor: "rgba(255,138,36,0.5)" }}>
-          <div className="pp-eyebrow">Admin preview</div>
-          <div className="pp-sub" style={{ fontSize: 13 }}>Only admins can see Game Mode for now. Play it, try to break it, and tell me what is glitchy.</div>
-        </div>
+        <button className="pp-btn pp-btn-ghost" style={{ padding: "6px 12px", fontSize: 12.5, marginBottom: 12 }} onClick={() => { setCourse(null); setScreen("menu"); }}>← All courses</button>
         {screen === "over" && (
-          <div className="pp-card pp-sec" style={{ marginBottom: 14, textAlign: "center" }}>
-            <div className="pp-serif" style={{ fontSize: 26, fontWeight: 700 }}>{lives <= 0 ? "The ward is closed for the day" : "Shift complete!"}</div>
-            <div style={{ fontSize: 40, fontWeight: 800, letterSpacing: "-0.03em", margin: "6px 0" }}>{score} <span style={{ fontSize: 15, color: "var(--muted)", fontWeight: 600 }}>points</span></div>
-            <div className="pp-sub" style={{ fontSize: 13 }}>Best score: {Math.max(best || 0, score)}</div>
-            {missed.length > 0 && <div style={{ textAlign: "left", marginTop: 14 }}>
-              <div className="pp-eyebrow" style={{ marginBottom: 6 }}>Revise these</div>
-              {missed.map((m) => <div key={m.id} style={{ fontSize: 13.5, margin: "5px 0" }}><b>{m.name}</b>: {m.cause}</div>)}
-            </div>}
+          <div className="pp-card pp-sec" style={{ marginBottom: 14 }}>
+            <div style={{ textAlign: "center" }}>
+              <div className="pp-serif" style={{ fontSize: 26, fontWeight: 700 }}>{lives <= 0 ? "The ward is closed for the day" : "Shift complete!"}</div>
+              <div style={{ fontSize: 40, fontWeight: 800, letterSpacing: "-0.03em", margin: "6px 0" }}>{score} <span style={{ fontSize: 15, color: "var(--muted)", fontWeight: 600 }}>points</span></div>
+              <div className="pp-sub" style={{ fontSize: 13 }}>{rightCount} of {queue.length} patients right · Best score: {Math.max(bestHere, score)}</div>
+            </div>
+            <div style={{ marginTop: 16 }}>
+              {review.length === 0 ? <div style={{ textAlign: "center", fontWeight: 600 }}>No gaps this time. Every patient was right!</div> : (
+                <>
+                  <div className="pp-eyebrow" style={{ marginBottom: 8 }}>What to revise ({review.length})</div>
+                  {review.map((r, i) => (
+                    <div key={`${r.d.id}-${i}`} style={{ padding: "12px 0", borderTop: i ? "1px solid var(--border)" : "none" }}>
+                      <div style={{ fontWeight: 700, fontSize: 15 }}>{r.d.name} <span className="pp-sub" style={{ fontSize: 12, fontWeight: 600 }}>{r.shaky ? "· nearly there" : "· missed"}</span></div>
+                      {r.typed && <div className="pp-sub" style={{ fontSize: 12.5 }}>You typed: {r.typed}</div>}
+                      {r.missedSyms.length > 0 && <div style={{ fontSize: 13, marginTop: 3 }}><b>Symptoms you missed:</b> {r.missedSyms.join(", ")}.</div>}
+                      {r.wrongSyms.length > 0 && <div style={{ fontSize: 13, marginTop: 3 }}><b>Not symptoms of it:</b> {r.wrongSyms.join(", ")}.</div>}
+                      <div style={{ fontSize: 13, marginTop: 3 }}><b>All symptoms:</b> {r.d.syms.map((s) => s.t).join(", ")}.</div>
+                      <div style={{ fontSize: 13, marginTop: 3 }}><b>Cause:</b> {r.d.cause}</div>
+                      <div style={{ fontSize: 13, marginTop: 3 }}><b>How it spreads:</b> {r.d.spread}</div>
+                      <div style={{ fontSize: 13, marginTop: 3 }}><b>Treatment and prevention:</b> {r.d.treat}</div>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
           </div>
         )}
         <div className="pp-card pp-sec">
-          <div className="pp-serif" style={{ fontSize: 24, fontWeight: 700 }}>Hospital Rush</div>
-          <div className="pp-sub" style={{ margin: "4px 0 14px", fontSize: 13.5 }}>IGCSE Biology: diseases. Patients walk into your hospital. Work out what is wrong with them. You have 3 lives and {GM_ROUNDS} patients per shift.</div>
+          <div className="pp-serif" style={{ fontSize: 24, fontWeight: 700 }}>Hospital Rush: {course.label}</div>
+          <div className="pp-sub" style={{ margin: "4px 0 14px", fontSize: 13.5 }}>Patients walk into your hospital. Work out what is wrong with them. You have 3 lives and up to {Math.min(GM_ROUNDS, pool.length)} patients per shift.</div>
           <div className="pp-two">
             <button className="pp-card pp-deck" style={{ padding: 16 }} onClick={() => start("diagnose")}>
               <div style={{ fontWeight: 700, fontSize: 15.5 }}>Diagnose the patient</div>
@@ -4988,7 +5252,18 @@ function GameModeView() {
               <div className="pp-sub" style={{ fontSize: 12.5, marginTop: 4 }}>The patient names a disease. Choose the symptoms that go with it.</div>
             </button>
           </div>
-          <div className="pp-sub" style={{ fontSize: 12, marginTop: 12 }}>Best score: {best || 0}. Diseases covered: {DX.map((x) => x.name).join(", ")}.</div>
+          {weakNames.length > 0 && (
+            <div style={{ marginTop: 14, padding: 14, borderRadius: 14, background: "var(--bg)", border: "1px solid var(--border)" }}>
+              <div className="pp-eyebrow">Your revision list ({weakNames.length})</div>
+              <div style={{ fontSize: 13.5, margin: "6px 0 10px" }}>{weakNames.map((x) => x.name).join(", ")}</div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button className="pp-btn pp-btn-ghost" style={{ padding: "7px 14px", fontSize: 13 }} onClick={() => start("diagnose", true)}>Practise these: diagnose</button>
+                <button className="pp-btn pp-btn-ghost" style={{ padding: "7px 14px", fontSize: 13 }} onClick={() => start("symptoms", true)}>Practise these: symptoms</button>
+                <button className="pp-btn pp-btn-ghost" style={{ padding: "7px 14px", fontSize: 13 }} onClick={() => { gmWriteWeak(course.id, []); setWeakTick((t) => t + 1); }}>Clear list</button>
+              </div>
+            </div>
+          )}
+          <div className="pp-sub" style={{ fontSize: 12, marginTop: 12 }}>Best score: {bestHere}. Diseases covered: {pool.map((x) => x.name).join(", ")}. Always check your own notes and mark scheme too.</div>
         </div>
       </div>
     );
@@ -5084,10 +5359,10 @@ const HOME_TILES = [
   { id: "flashcards", label: "Study Hub", sub: "Flashcards and study techniques", icon: Star },
   { id: "tools", label: "Tracker", sub: "Streak, grades and exam countdowns", icon: Clock },
   { id: "survey", label: "Survey", sub: "Tell us how to make this better", icon: ListChecks },
+  { id: "game", label: "Game Mode", sub: "Learn diseases by diagnosing patients", icon: Sparkles },
   { id: "contact", label: "Contact", sub: "Get in touch with us", icon: Mail }
 ];
 const HOME_ADMIN_TILES = [
-  { id: "game", label: "Game Mode", sub: "Admin preview: Hospital Rush", icon: Sparkles },
   { id: "survey-inbox", label: "Survey Inbox", sub: "Answers and suggestions", icon: MessageSquare },
   { id: "visitors", label: "Visitors", sub: "Who is using the site", icon: Users }
 ];
@@ -5180,9 +5455,9 @@ const TABS = [
   { id: "flashcards", label: "Study Hub", icon: Star },
   { id: "tools", label: "Tracker", icon: Clock },
   { id: "saved", label: "Saved", icon: Bookmark },
+  { id: "game", label: "Game Mode", icon: Sparkles },
   { id: "survey", label: "Survey", icon: ListChecks },
   { id: "contact", label: "Contact", icon: Mail },
-  { id: "game", label: "Game Mode", icon: Sparkles, adminOnly: true },
   { id: "survey-inbox", label: "Survey Inbox", icon: MessageSquare, adminOnly: true },
   { id: "visitors", label: "Visitors", icon: Users, adminOnly: true }
 ];
@@ -5495,7 +5770,7 @@ function MainApp({ user, onChangeGrade, onSwitchRole, theme, setTheme }) {
               {tab === "flashcards" && <StudyHub sharedDecks={flashDecks} user={user} notify={notify} onGo={setTab} />}
               {tab === "survey" && <SurveyView user={user} />}
               {tab === "survey-inbox" && user.role === "admin" && <SurveyInboxView responses={surveyResponses} suggestions={surveySuggestions} />}
-              {tab === "game" && user.role === "admin" && <GameModeView />}
+              {tab === "game" && <GameModeView />}
               {tab === "visitors" && user.role === "admin" && <VisitorsView />}
               {tab === "contact" && <ContactView isAdmin={user.role === "admin"} feedback={feedbackList} />}
               {tab === "saved" && <SavedView notes={notes} videos={videos} files={libraryFiles}
