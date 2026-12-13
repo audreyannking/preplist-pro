@@ -642,6 +642,31 @@ function GlobalStyle() {
       .pp-streak { appearance: none; -webkit-appearance: none; text-align: left; font: inherit; color: inherit; cursor: pointer; width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 16px; padding: 18px 20px; margin-bottom: 20px; }
       .pp-streak.hot { background: linear-gradient(120deg, rgba(255,138,36,0.18), rgba(255,69,58,0.08)); border-color: rgba(255,138,36,0.45); }
       .pp-streak:hover { transform: translateY(-1px); }
+      .gm-in { animation: gmIn 2.2s cubic-bezier(0.25, 0.7, 0.3, 1) both; }
+      .gm-out { animation: gmOut 0.85s ease-in both; }
+      .gm-idle { animation: gmBreathe 3s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+      .gm-breathe { animation: gmBreathe 3.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+      .gm-jump { animation: gmJump 0.7s ease-out 2; }
+      .gm-shake { animation: gmShake 0.5s ease-in-out 2; }
+      .gm-nod { animation: gmJump 0.6s ease-out 1; }
+      .gm-walking .gm-leg-a { animation: gmLeg 0.55s ease-in-out infinite; }
+      .gm-walking .gm-leg-b { animation: gmLeg 0.55s ease-in-out infinite reverse; }
+      .gm-walking .gm-arm-a { animation: gmLeg 0.55s ease-in-out infinite reverse; }
+      .gm-walking .gm-arm-b { animation: gmLeg 0.55s ease-in-out infinite; }
+      .gm-sweat { animation: gmDrip 1.6s ease-in infinite; }
+      .gm-bubble { animation: gmPop 0.3s ease-out both; transform-origin: 20% 100%; }
+      .gm-float { animation: gmFloat 1.2s ease-out both; }
+      @keyframes gmIn { from { transform: translateX(-330px); } to { transform: translateX(0); } }
+      @keyframes gmOut { from { transform: translateX(0); } to { transform: translateX(-340px); } }
+      @keyframes gmBob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
+      @keyframes gmLeg { 0%, 100% { transform: rotate(16deg); } 50% { transform: rotate(-16deg); } }
+      @keyframes gmBreathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.015, 1.03); } }
+      @keyframes gmJump { 0%, 100% { translate: 0 0; } 40% { translate: 0 -18px; } }
+      @keyframes gmShake { 0%, 100% { translate: 0 0; } 25% { translate: -6px 0; } 75% { translate: 6px 0; } }
+      @keyframes gmDrip { 0% { translate: 0 -3px; opacity: 0; } 30% { opacity: 1; } 100% { translate: 0 10px; opacity: 0; } }
+      @keyframes gmPop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+      @keyframes gmFloat { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-46px); opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) { .gm-in, .gm-out, .gm-idle, .gm-breathe, .gm-jump, .gm-shake, .gm-nod, .gm-walking .gm-leg-a, .gm-walking .gm-leg-b, .gm-walking .gm-arm-a, .gm-walking .gm-arm-b, .gm-walking, .gm-sweat, .gm-bubble, .gm-float { animation: none !important; } }
       .pp-home-grid { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
       @media (min-width: 760px) { .pp-home-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } }
       .pp-tile { appearance: none; -webkit-appearance: none; text-align: left; font: inherit; color: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 10px; padding: 18px; min-height: 132px; width: 100%; }
@@ -4598,6 +4623,307 @@ function ContactView({ isAdmin, feedback }) {
 /* App shell                                                              */
 /* ---------------------------------------------------------------------- */
 
+/* ---------------------------------------------------------------------- */
+/* Game Mode: animated hospital diagnosis game (IGCSE Biology)             */
+/* ---------------------------------------------------------------------- */
+
+// A symptom ending in * is a general one (tiredness, fever...) that several diseases share. It can be a true
+// symptom, but is never used as a wrong answer, so a wrong option is never secretly right.
+const DX = [
+  { id: "cholera", name: "Cholera", aka: ["vibrio cholerae"], cat: "bacteria",
+    clue: "I drank water from a flooded well last week.",
+    sym: ["severe watery diarrhoea", "vomiting", "muscle cramps", "extreme thirst and dehydration*", "sunken eyes", "feeling very weak*"],
+    cause: "The bacterium Vibrio cholerae.", spread: "Drinking water or eating food contaminated with sewage.",
+    treat: "Oral rehydration (water, salts and sugar). Clean water and good sewage treatment prevent it." },
+  { id: "malaria", name: "Malaria", aka: ["plasmodium"], cat: "protist",
+    clue: "I was bitten by lots of mosquitoes while travelling in a hot, tropical region.",
+    sym: ["recurring high fever*", "shivering and chills", "heavy sweating*", "a pounding headache", "feeling tired*", "pale skin from anaemia*"],
+    cause: "Plasmodium, a single-celled protist.", spread: "The bite of an infected female Anopheles mosquito.",
+    treat: "Antimalarial drugs. Prevent it with mosquito nets, repellent and by removing standing water where mosquitoes breed." },
+  { id: "hiv", name: "HIV/AIDS", aka: ["hiv", "aids", "hivaids"], cat: "virus",
+    clue: "My body seems to be getting weaker and weaker at fighting off infections.",
+    sym: ["a flu-like illness at first", "swollen glands", "rapid weight loss*", "catching infections again and again", "night sweats*", "tiredness that will not go away*"],
+    cause: "HIV, a virus that attacks white blood cells (lymphocytes).", spread: "Unprotected sex, shared needles, infected blood, and from a mother to her baby.",
+    treat: "Antiretroviral drugs control it but do not cure it. Condoms and screened blood help prevent its spread." },
+  { id: "tb", name: "Tuberculosis", aka: ["tb"], cat: "bacteria",
+    clue: "Someone in my crowded home has had a bad cough for months.",
+    sym: ["a cough that lasts for weeks*", "coughing up blood", "night sweats*", "weight loss*", "fever*", "chest pain*"],
+    cause: "The bacterium Mycobacterium tuberculosis.", spread: "Droplets in the air when an infected person coughs or sneezes.",
+    treat: "A long course of antibiotics. The BCG vaccine helps protect against it." },
+  { id: "scurvy", name: "Scurvy", aka: [], cat: "deficiency",
+    clue: "I have eaten almost no fresh fruit or vegetables for months.",
+    sym: ["bleeding gums", "bruising easily", "wounds that heal slowly*", "tiredness*", "painful joints", "loose teeth"],
+    cause: "Not enough vitamin C in the diet.", spread: "Not infectious. It is a deficiency disease.",
+    treat: "Eat foods rich in vitamin C, such as citrus fruit and tomatoes." },
+  { id: "rickets", name: "Rickets", aka: [], cat: "deficiency",
+    clue: "I am a child who rarely plays outside in the sun and drinks very little milk.",
+    sym: ["soft, weak bones", "bowed legs", "bone pain", "slow growth*", "tooth problems", "late to start walking"],
+    cause: "Not enough vitamin D (and calcium) for bones to harden properly.", spread: "Not infectious. It is a deficiency disease.",
+    treat: "Vitamin D and calcium from oily fish, eggs and dairy foods, plus some sunlight." },
+  { id: "kwashiorkor", name: "Kwashiorkor", aka: ["protein deficiency"], cat: "deficiency",
+    clue: "My meals are mostly starchy food with almost no meat, fish, eggs or beans.",
+    sym: ["a swollen belly", "very thin arms and legs", "swollen feet and face*", "feeling listless*", "thin, dry hair", "slow growth*"],
+    cause: "Not enough protein in the diet.", spread: "Not infectious. It is a deficiency disease.",
+    treat: "Foods rich in protein, such as meat, fish, eggs, beans and milk." },
+  { id: "anaemia", name: "Anaemia", aka: ["anemia", "iron deficiency", "iron deficiency anaemia"], cat: "deficiency",
+    clue: "I hardly ever eat red meat or green leafy vegetables.",
+    sym: ["pale skin*", "feeling tired all the time*", "getting out of breath easily*", "dizziness*", "cold hands and feet", "low energy*"],
+    cause: "Not enough iron, so the blood makes too little haemoglobin.", spread: "Not infectious. It is a deficiency disease.",
+    treat: "Iron-rich foods such as red meat and spinach, or iron tablets." },
+  { id: "diabetes", name: "Type 1 diabetes", aka: ["diabetes", "type 1", "diabetes type 1", "type one diabetes"], cat: "body",
+    clue: "I drink huge amounts of water and my blood glucose is always very high.",
+    sym: ["feeling extremely thirsty*", "passing urine very often", "losing weight without trying*", "feeling tired*", "blurred vision", "sweet-smelling breath"],
+    cause: "The pancreas does not make enough insulin, so blood glucose stays too high.", spread: "Not infectious.",
+    treat: "Insulin injections, a controlled diet and regular exercise." },
+  { id: "chd", name: "Coronary heart disease", aka: ["chd", "heart disease", "coronary artery disease"], cat: "body",
+    clue: "I am 55, I smoke, I eat lots of fatty food and I hardly ever exercise.",
+    sym: ["chest pain or pressure*", "pain spreading to the arm or jaw", "feeling out of breath*", "feeling dizzy*", "swollen ankles*", "a heart attack if an artery is fully blocked"],
+    cause: "Fatty deposits (cholesterol) block the coronary arteries that supply the heart muscle.", spread: "Not infectious. Smoking, a fatty diet and little exercise raise the risk.",
+    treat: "A healthy diet, exercise, stopping smoking, medicines, or surgery such as a stent or bypass." },
+  { id: "emphysema", name: "Emphysema", aka: ["copd"], cat: "body",
+    clue: "I have smoked twenty cigarettes a day for thirty years.",
+    sym: ["constant breathlessness", "wheezing", "coughing up lots of mucus", "struggling to breathe even when resting", "a tight chest*", "feeling out of breath*"],
+    cause: "Smoking damages the walls of the alveoli, so there is less surface area for gas exchange.", spread: "Not infectious.",
+    treat: "Stop smoking. Inhalers and extra oxygen help, but the lung damage cannot be reversed." }
+];
+DX.forEach((d) => { d.syms = d.sym.map((t) => ({ t: t.replace(/\*$/, ""), g: t.endsWith("*") })); });
+const GM_ROUNDS = 8;
+const GM_SKIN = ["#F2C9A5", "#DDA877", "#B07A52", "#7A4B2E"];
+const GM_SHIRT = ["#4F8FD9", "#E07A5F", "#6BBF8A", "#F2B134", "#9B7ED9"];
+const GM_HAIR = ["#2B2118", "#5B3A21", "#1B1B1B", "#8A5A2B", "#B8B8B8"];
+const gmShuffle = (a) => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
+const gmPick = (a) => a[Math.floor(Math.random() * a.length)];
+const gmNorm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+function gmLev(a, b) {
+  const m = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) m[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return m[a.length][b.length];
+}
+function gmMatches(input, d) {
+  const x = gmNorm(input);
+  if (!x) return false;
+  return [d.name, ...d.aka].some((n) => { const y = gmNorm(n); if (x === y) return true; const tol = y.length >= 10 ? 2 : y.length >= 6 ? 1 : 0; return tol > 0 && gmLev(x, y) <= tol; });
+}
+function gmBuildRound(mode, d) {
+  const others = DX.filter((o) => o.id !== d.id);
+  if (mode === "diagnose") {
+    const specific = gmShuffle(d.syms.filter((s) => !s.g)), general = gmShuffle(d.syms.filter((s) => s.g));
+    const shown = gmShuffle([...specific.slice(0, 2), ...[...specific.slice(2), ...general].slice(0, 1)]).map((s) => s.t);
+    const same = gmShuffle(others.filter((o) => o.cat === d.cat)), rest = gmShuffle(others.filter((o) => o.cat !== d.cat));
+    const choices = gmShuffle([d, ...[...same.slice(0, 2), ...rest].slice(0, 3)]);
+    return { shown, choices };
+  }
+  const trueOnes = gmShuffle(d.syms).slice(0, 4).map((s) => s.t);
+  const mine = new Set(d.syms.map((s) => s.t));
+  const fake = gmShuffle([...new Set(others.flatMap((o) => o.syms.filter((s) => !s.g && !mine.has(s.t)).map((s) => s.t)))]).slice(0, 4);
+  return { options: gmShuffle([...trueOnes.map((t) => ({ t, ok: true })), ...fake.map((t) => ({ t, ok: false }))]) };
+}
+
+function GmPerson({ skin, shirt, hair, mood, doctor }) {
+  const face = mood === "happy" ? "M-7 -139 q7 7 14 0" : mood === "sad" ? "M-7 -134 q7 -6 14 0" : mood === "sick" ? "M-7 -135 q3.5 -3 7 0 t7 0" : "M-6 -136 h12";
+  return (
+    <g>
+      <g className="gm-leg gm-leg-a" style={{ transformBox: "fill-box", transformOrigin: "50% 0%" }}><rect x="-15" y="-48" width="12" height="46" rx="5" fill={doctor ? "#3B4A66" : "#47526B"} /><rect x="-17" y="-6" width="18" height="8" rx="4" fill="#222" /></g>
+      <g className="gm-leg gm-leg-b" style={{ transformBox: "fill-box", transformOrigin: "50% 0%" }}><rect x="3" y="-48" width="12" height="46" rx="5" fill={doctor ? "#3B4A66" : "#47526B"} /><rect x="1" y="-6" width="18" height="8" rx="4" fill="#222" /></g>
+      <g className="gm-arm gm-arm-a" style={{ transformBox: "fill-box", transformOrigin: "50% 0%" }}><rect x="-33" y="-108" width="11" height="48" rx="5" fill={doctor ? "#FFFFFF" : shirt} /><circle cx="-27.5" cy="-58" r="6" fill={skin} /></g>
+      <g className="gm-arm gm-arm-b" style={{ transformBox: "fill-box", transformOrigin: "50% 0%" }}><rect x="22" y="-108" width="11" height="48" rx="5" fill={doctor ? "#FFFFFF" : shirt} /><circle cx="27.5" cy="-58" r="6" fill={skin} /></g>
+      <rect x="-24" y="-116" width="48" height="72" rx="12" fill={doctor ? "#FFFFFF" : shirt} stroke={doctor ? "#D5DCE6" : "none"} />
+      {doctor && <path d="M-9 -112 q9 22 18 0" fill="none" stroke="#6C7A92" strokeWidth="3" strokeLinecap="round" />}
+      {doctor && <circle cx="0" cy="-86" r="4.5" fill="#6C7A92" />}
+      <rect x="-5" y="-139" width="10" height="9" fill={skin} />
+      <circle cx="0" cy="-146" r="21" fill={skin} />
+      <path d={`M-22 -148 q2 -24 22 -24 q20 0 22 24 q-8 -12 -22 -12 q-14 0 -22 12z`} fill={hair} />
+      <circle cx="-7" cy="-147" r="2.4" fill="#222" /><circle cx="7" cy="-147" r="2.4" fill="#222" />
+      <path d={face} fill="none" stroke="#222" strokeWidth="2.2" strokeLinecap="round" />
+      {mood === "sick" && <><path d="M17 -158 q4 7 0 10 q-4 -3 0 -10z" fill="#7CC3F0" className="gm-sweat" /><circle cx="-13" cy="-141" r="4" fill="#9CCB7A" opacity="0.5" /><circle cx="13" cy="-141" r="4" fill="#9CCB7A" opacity="0.5" /></>}
+    </g>
+  );
+}
+
+function GameModeView() {
+  const reduced = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const [screen, setScreen] = useState("menu");
+  const [mode, setMode] = useState("diagnose");
+  const [queue, setQueue] = useState([]);
+  const [idx, setIdx] = useState(0);
+  const [lives, setLives] = useState(3);
+  const [score, setScore] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [phase, setPhase] = useState("walking");
+  const [round, setRound] = useState(null);
+  const [look, setLook] = useState({ skin: GM_SKIN[0], shirt: GM_SHIRT[0], hair: GM_HAIR[0] });
+  const [typing, setTyping] = useState(false);
+  const [text, setText] = useState("");
+  const [picked, setPicked] = useState([]);
+  const [result, setResult] = useState(null);
+  const [missed, setMissed] = useState([]);
+  const [best, setBest] = useLocalState("preplist:gameBest", 0);
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const d = queue[idx];
+
+  function begin(i, q, m) {
+    const dis = q[i];
+    setIdx(i); setRound(gmBuildRound(m, dis)); setResult(null); setText(""); setPicked([]);
+    setLook({ skin: gmPick(GM_SKIN), shirt: gmPick(GM_SHIRT), hair: gmPick(GM_HAIR) });
+    setPhase("walking");
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setPhase("ask"), reduced ? 300 : 2300);
+  }
+  function start(m) {
+    const q = gmShuffle(DX).slice(0, GM_ROUNDS);
+    setMode(m); setQueue(q); setLives(3); setScore(0); setStreak(0); setMissed([]); setScreen("play");
+    begin(0, q, m);
+  }
+  function finish(ok, points) {
+    if (ok) { setScore((s) => s + points); setStreak((s) => s + 1); } else { setLives((l) => l - 1); setStreak(0); setMissed((m) => [...m, d]); }
+    setResult({ ok, points });
+    setPhase("result");
+  }
+  function answerChoice(id) { if (phase !== "ask") return; const ok = id === d.id; finish(ok, 10 + Math.min(streak, 3) * 2); }
+  function answerText() { if (phase !== "ask" || !text.trim()) return; const ok = gmMatches(text, d); finish(ok, 10 + Math.min(streak, 3) * 2 + 3); }
+  function answerSymptoms() {
+    if (phase !== "ask" || picked.length === 0) return;
+    const mistakes = round.options.filter((o) => (o.ok && !picked.includes(o.t)) || (!o.ok && picked.includes(o.t))).length;
+    if (mistakes === 0) finish(true, 10 + Math.min(streak, 3) * 2);
+    else if (mistakes === 1) { setScore((s) => s + 5); setResult({ ok: true, points: 5, partial: true }); setPhase("result"); }
+    else finish(false, 0);
+  }
+  function next() {
+    const over = lives <= 0 || idx + 1 >= queue.length;
+    setPhase("leaving");
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      if (over) { setScreen("over"); setBest((b) => Math.max(b || 0, score)); }
+      else begin(idx + 1, queue, mode);
+    }, reduced ? 100 : 850);
+  }
+  const togglePick = (t) => { if (phase === "ask") setPicked((p) => (p.includes(t) ? p.filter((x) => x !== t) : [...p, t])); };
+
+  const hearts = <span aria-label={`${Math.max(0, lives)} lives left`} style={{ letterSpacing: 2, color: "#E5484D", fontSize: 18 }}>{"♥".repeat(Math.max(0, lives))}<span style={{ color: "color-mix(in srgb, var(--text) 18%, transparent)" }}>{"♥".repeat(Math.max(0, 3 - Math.max(0, lives)))}</span></span>;
+  const mood = phase === "result" ? (result && result.ok ? "happy" : "sad") : phase === "walking" || phase === "leaving" ? "walk" : "sick";
+  const patientClass = phase === "walking" ? "gm-in gm-walking" : phase === "leaving" ? "gm-out gm-walking" : phase === "result" ? (result && result.ok ? "gm-jump" : "gm-shake") : "gm-idle";
+  const bubble = phase === "result" ? (result && result.ok ? (result.partial ? "Nearly! Thank you, doctor." : "Thank you, doctor! I feel better already.") : "Oh no... that doesn't sound right.")
+    : mode === "diagnose" ? `Doctor, I have ${round ? round.shown.join(", ").replace(/, ([^,]*)$/, " and $1") : ""}.` : d ? `Doctor, I think I have ${d.name}!` : "";
+
+  if (screen === "menu" || screen === "over") {
+    return (
+      <div>
+        <div className="pp-card pp-sec" style={{ marginBottom: 14, borderColor: "rgba(255,138,36,0.5)" }}>
+          <div className="pp-eyebrow">Admin preview</div>
+          <div className="pp-sub" style={{ fontSize: 13 }}>Only admins can see Game Mode for now. Play it, try to break it, and tell me what is glitchy.</div>
+        </div>
+        {screen === "over" && (
+          <div className="pp-card pp-sec" style={{ marginBottom: 14, textAlign: "center" }}>
+            <div className="pp-serif" style={{ fontSize: 26, fontWeight: 700 }}>{lives <= 0 ? "The ward is closed for the day" : "Shift complete!"}</div>
+            <div style={{ fontSize: 40, fontWeight: 800, letterSpacing: "-0.03em", margin: "6px 0" }}>{score} <span style={{ fontSize: 15, color: "var(--muted)", fontWeight: 600 }}>points</span></div>
+            <div className="pp-sub" style={{ fontSize: 13 }}>Best score: {Math.max(best || 0, score)}</div>
+            {missed.length > 0 && <div style={{ textAlign: "left", marginTop: 14 }}>
+              <div className="pp-eyebrow" style={{ marginBottom: 6 }}>Revise these</div>
+              {missed.map((m) => <div key={m.id} style={{ fontSize: 13.5, margin: "5px 0" }}><b>{m.name}</b>: {m.cause}</div>)}
+            </div>}
+          </div>
+        )}
+        <div className="pp-card pp-sec">
+          <div className="pp-serif" style={{ fontSize: 24, fontWeight: 700 }}>Hospital Rush</div>
+          <div className="pp-sub" style={{ margin: "4px 0 14px", fontSize: 13.5 }}>IGCSE Biology: diseases. Patients walk into your hospital. Work out what is wrong with them. You have 3 lives and {GM_ROUNDS} patients per shift.</div>
+          <div className="pp-two">
+            <button className="pp-card pp-deck" style={{ padding: 16 }} onClick={() => start("diagnose")}>
+              <div style={{ fontWeight: 700, fontSize: 15.5 }}>Diagnose the patient</div>
+              <div className="pp-sub" style={{ fontSize: 12.5, marginTop: 4 }}>The patient lists symptoms. Pick or type the disease.</div>
+            </button>
+            <button className="pp-card pp-deck" style={{ padding: 16 }} onClick={() => start("symptoms")}>
+              <div style={{ fontWeight: 700, fontSize: 15.5 }}>Name the symptoms</div>
+              <div className="pp-sub" style={{ fontSize: 12.5, marginTop: 4 }}>The patient names a disease. Choose the symptoms that go with it.</div>
+            </button>
+          </div>
+          <div className="pp-sub" style={{ fontSize: 12, marginTop: 12 }}>Best score: {best || 0}. Diseases covered: {DX.map((x) => x.name).join(", ")}.</div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 10, flexWrap: "wrap" }}>
+        <div style={{ fontWeight: 700 }}>Patient {Math.min(idx + 1, queue.length)} of {queue.length}</div>
+        {hearts}
+        <div style={{ marginLeft: "auto", fontWeight: 700 }}>Score {score}{streak > 1 ? ` · ${streak} in a row` : ""}</div>
+        <button className="pp-btn pp-btn-ghost" style={{ padding: "5px 11px", fontSize: 12.5 }} onClick={() => { clearTimeout(timer.current); setScreen("menu"); }}>Quit</button>
+      </div>
+      <div className="pp-card" style={{ position: "relative", overflow: "hidden", padding: 0 }}>
+        <svg viewBox="0 0 640 270" style={{ display: "block", width: "100%", height: "auto" }} role="img" aria-label="A hospital room with a patient and a doctor">
+          <defs><linearGradient id="gmSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#BFE3F7" /><stop offset="1" stopColor="#E8F5FC" /></linearGradient></defs>
+          <rect width="640" height="270" fill="#EEF4F7" />
+          <rect y="190" width="640" height="80" fill="#C9D6DE" />
+          <rect y="186" width="640" height="6" fill="#B3C3CD" />
+          <rect x="40" y="40" width="120" height="90" rx="6" fill="url(#gmSky)" stroke="#A7B8C4" strokeWidth="5" /><path d="M100 40v90M40 85h120" stroke="#A7B8C4" strokeWidth="4" />
+          <circle cx="300" cy="62" r="24" fill="#fff" stroke="#A7B8C4" strokeWidth="4" /><path d="M300 62v-14M300 62l10 6" stroke="#46566A" strokeWidth="3" strokeLinecap="round" />
+          <rect x="360" y="38" width="46" height="46" rx="8" fill="#fff" stroke="#E5484D" strokeWidth="3" /><path d="M383 47v28M369 61h28" stroke="#E5484D" strokeWidth="9" strokeLinecap="round" />
+          <g transform="translate(440 146)"><rect width="150" height="22" rx="6" fill="#fff" stroke="#B3C3CD" strokeWidth="3" /><rect x="0" y="22" width="6" height="40" fill="#B3C3CD" /><rect x="144" y="22" width="6" height="40" fill="#B3C3CD" /><rect x="6" y="-14" width="42" height="16" rx="8" fill="#DCE9F2" stroke="#B3C3CD" strokeWidth="2" /></g>
+          <g transform="translate(580 192)"><path d="M0 0l-6 -34h24l-6 34z" fill="#A0643C" /><path d="M6 -34c-18 -12 -14 -34 6 -38c-2 14 10 14 8 38z" fill="#4CAF6A" /><path d="M10 -36c14 -12 26 -4 20 14" fill="#5FC27E" /></g>
+          <g transform="translate(250 236)" className="gm-shadow"><ellipse rx="34" ry="6" fill="rgba(0,0,0,0.12)" /></g>
+          <g transform="translate(250 236)"><g className={patientClass} key={`${idx}-${phase === "walking" ? "w" : "x"}`}><GmPerson skin={look.skin} shirt={look.shirt} hair={look.hair} mood={mood} /></g></g>
+          <g transform="translate(540 236)"><g className={phase === "result" && result && result.ok ? "gm-nod" : "gm-breathe"}><GmPerson skin="#E8B891" shirt="#fff" hair="#2B2118" mood={phase === "result" && result && !result.ok ? "sad" : "happy"} doctor /></g></g>
+        </svg>
+        {phase !== "walking" && phase !== "leaving" && bubble && (
+          <div className="gm-bubble" key={`${idx}-${phase}`} style={{ position: "absolute", left: "4%", top: "5%", maxWidth: "62%", background: "#fff", color: "#1d2733", borderRadius: 14, padding: "10px 14px", fontSize: 14.5, fontWeight: 600, boxShadow: "0 6px 20px rgba(13,27,42,0.18)" }}>
+            {bubble}
+            {phase === "ask" && mode === "diagnose" && d && <div style={{ fontSize: 12.5, fontWeight: 500, fontStyle: "italic", color: "#5a6676", marginTop: 4 }}>{d.clue}</div>}
+          </div>
+        )}
+        {phase === "result" && result && result.points > 0 && <div className="gm-float" style={{ position: "absolute", left: "40%", top: "30%", fontSize: 26, fontWeight: 800, color: "#2E9E5B" }}>+{result.points}</div>}
+      </div>
+
+      <div className="pp-card pp-sec" style={{ marginTop: 14, minHeight: 120 }}>
+        {phase === "walking" || phase === "leaving" ? <div className="pp-sub">{phase === "walking" ? "A patient is walking in…" : "Next patient…"}</div> : null}
+        {phase === "ask" && mode === "diagnose" && round && (
+          <div>
+            <div className="pp-eyebrow" style={{ marginBottom: 8 }}>What is wrong with the patient?</div>
+            {!typing ? (
+              <div className="pp-two" style={{ gap: 8 }}>
+                {round.choices.map((c) => <button key={c.id} className="pp-btn pp-btn-ghost" style={{ padding: "12px 14px", textAlign: "left", fontSize: 14.5, fontWeight: 600 }} onClick={() => answerChoice(c.id)}>{c.name}</button>)}
+              </div>
+            ) : (
+              <div style={{ display: "flex", gap: 8 }}>
+                <input className="pp-input pp-field" autoFocus placeholder="Type the disease" aria-label="Type the disease" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") answerText(); }} style={{ flex: 1 }} />
+                <button className="pp-btn pp-btn-primary" style={{ padding: "9px 18px", opacity: text.trim() ? 1 : 0.5 }} disabled={!text.trim()} onClick={answerText}>Diagnose</button>
+              </div>
+            )}
+            <button className="pp-btn pp-btn-ghost" style={{ padding: "5px 11px", fontSize: 12.5, marginTop: 10 }} onClick={() => setTyping((t) => !t)}>{typing ? "Show choices instead" : "Type the answer instead (+3 bonus)"}</button>
+          </div>
+        )}
+        {phase === "ask" && mode === "symptoms" && round && (
+          <div>
+            <div className="pp-eyebrow" style={{ marginBottom: 8 }}>Which symptoms does {d.name} cause? Choose all that apply.</div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {round.options.map((o) => <button key={o.t} className={`pp-chip ${picked.includes(o.t) ? "selected" : ""}`} style={{ padding: "9px 14px", fontSize: 13.5 }} aria-pressed={picked.includes(o.t)} onClick={() => togglePick(o.t)}>{o.t}</button>)}
+            </div>
+            <button className="pp-btn pp-btn-primary" style={{ marginTop: 12, padding: "10px 22px", opacity: picked.length ? 1 : 0.5 }} disabled={!picked.length} onClick={answerSymptoms}>Check</button>
+          </div>
+        )}
+        {phase === "result" && d && result && (
+          <div>
+            <div style={{ fontSize: 17, fontWeight: 700, color: result.ok ? "#2E9E5B" : "#C8454A" }}>{result.ok ? (result.partial ? "Almost! One slip." : "Correct!") : mode === "diagnose" ? `Not quite. It was ${d.name}.` : "Not quite."}</div>
+            {mode === "symptoms" && <div style={{ margin: "8px 0", display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {round.options.map((o) => <span key={o.t} style={{ padding: "5px 10px", borderRadius: 999, fontSize: 12.5, fontWeight: 600, background: o.ok ? "#DDF3E4" : "color-mix(in srgb, var(--text) 7%, transparent)", color: o.ok ? "#1F6B3C" : "var(--muted)", border: picked.includes(o.t) && !o.ok ? "1.5px solid #C8454A" : "1.5px solid transparent", textDecoration: picked.includes(o.t) && !o.ok ? "line-through" : "none" }}>{o.ok ? "✓ " : ""}{o.t}</span>)}
+            </div>}
+            <div style={{ fontSize: 13.5, lineHeight: 1.55, margin: "8px 0 12px" }}>
+              <div><b>{d.name}</b></div>
+              <div><b>Cause:</b> {d.cause}</div>
+              <div><b>How it spreads:</b> {d.spread}</div>
+              <div><b>Treatment and prevention:</b> {d.treat}</div>
+              {mode === "diagnose" && <div><b>Symptoms:</b> {d.syms.map((s) => s.t).join(", ")}.</div>}
+            </div>
+            <button className="pp-btn pp-btn-primary" style={{ padding: "10px 22px" }} onClick={next}>{lives <= 0 || idx + 1 >= queue.length ? "See results" : "Next patient"}</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const HOME_TILES = [
   { id: "notes", label: "Notes", sub: "Read and save class notes", icon: BookOpen },
   { id: "videos", label: "Videos", sub: "Watch lessons and walkthroughs", icon: VideoIcon },
@@ -4609,6 +4935,7 @@ const HOME_TILES = [
   { id: "contact", label: "Contact", sub: "Get in touch with us", icon: Mail }
 ];
 const HOME_ADMIN_TILES = [
+  { id: "game", label: "Game Mode", sub: "Admin preview: Hospital Rush", icon: Sparkles },
   { id: "survey-inbox", label: "Survey Inbox", sub: "Answers and suggestions", icon: MessageSquare },
   { id: "visitors", label: "Visitors", sub: "Who is using the site", icon: Users }
 ];
@@ -4703,6 +5030,7 @@ const TABS = [
   { id: "saved", label: "Saved", icon: Bookmark },
   { id: "survey", label: "Survey", icon: ListChecks },
   { id: "contact", label: "Contact", icon: Mail },
+  { id: "game", label: "Game Mode", icon: Sparkles, adminOnly: true },
   { id: "survey-inbox", label: "Survey Inbox", icon: MessageSquare, adminOnly: true },
   { id: "visitors", label: "Visitors", icon: Users, adminOnly: true }
 ];
@@ -4746,7 +5074,7 @@ function MainApp({ user, onChangeGrade, onSwitchRole, theme, setTheme }) {
   const notesShown = useMemo(() => (user.grade ? notes.filter((n) => n.grade === user.grade) : notes), [notes, user.grade]);
   const videosShown = useMemo(() => (user.grade ? videos.filter((v) => v.grade === user.grade) : videos), [videos, user.grade]);
   const filesShown = useMemo(() => (user.grade ? libraryFiles.filter((f) => !f.grade || f.grade === user.grade || f.grade === ALL_GRADES) : libraryFiles), [libraryFiles, user.grade]);
-  const TAB_NEEDS = { home: [], notes: ["notes"], videos: ["videos"], files: ["files"], papers: [], saved: ["notes", "videos", "files"], tools: [], flashcards: ["flashcards"], survey: [], contact: [], visitors: [], "survey-inbox": ["surveyResponses", "suggestions"] };
+  const TAB_NEEDS = { home: [], game: [], notes: ["notes"], videos: ["videos"], files: ["files"], papers: [], saved: ["notes", "videos", "files"], tools: [], flashcards: ["flashcards"], survey: [], contact: [], visitors: [], "survey-inbox": ["surveyResponses", "suggestions"] };
   useEffect(() => { want(...(TAB_NEEDS[tab] || [])); if (tab === "contact" && user.role === "admin") want("feedback"); }, [tab, want]);
   useEffect(() => { if (showSearch) want("notes", "videos", "files"); }, [showSearch, want]);
   const [toast, setToast] = useState(null);
@@ -5014,6 +5342,7 @@ function MainApp({ user, onChangeGrade, onSwitchRole, theme, setTheme }) {
               {tab === "flashcards" && <StudyHub sharedDecks={flashDecks} user={user} notify={notify} onGo={setTab} />}
               {tab === "survey" && <SurveyView user={user} />}
               {tab === "survey-inbox" && user.role === "admin" && <SurveyInboxView responses={surveyResponses} suggestions={surveySuggestions} />}
+              {tab === "game" && user.role === "admin" && <GameModeView />}
               {tab === "visitors" && user.role === "admin" && <VisitorsView />}
               {tab === "contact" && <ContactView isAdmin={user.role === "admin"} feedback={feedbackList} />}
               {tab === "saved" && <SavedView notes={notes} videos={videos} files={libraryFiles}
