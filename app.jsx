@@ -597,6 +597,8 @@ function GlobalStyle() {
       .pp-tab.active { color: var(--accent-fg); background: var(--accent); }
       .pp-scrollbar::-webkit-scrollbar { height: 0; width: 6px; }
       nav.pp-scrollbar { scrollbar-width: none; }
+      nav.pp-nav-more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); }
+      @media (min-width: 769px) { nav.pp-nav-admin { flex-wrap: wrap !important; overflow-x: visible !important; -webkit-mask-image: none !important; mask-image: none !important; } }
       .pp-scrollbar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
       .pp-file-slot { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--bg); }
       .pp-search-row:hover { background: var(--bg); }
@@ -1495,6 +1497,7 @@ function AddVideoModal({ onClose, onSubmit }) {
         if (!d || typeof d.title !== "string") return;
         const g = guessMeta(`${d.title} ${d.author_name || ""}`);
         setTitle((t) => t || d.title.slice(0, 100));
+        if (d.author_name) setDescription((x) => x || `By ${String(d.author_name).slice(0, 100)}`);
         setSubject((x) => x || g.subject);
         setGrade((x) => x || g.grade);
         if (g.year) setYear(g.year);
@@ -1507,7 +1510,7 @@ function AddVideoModal({ onClose, onSubmit }) {
   return (
     <Modal title="Add a video" onClose={onClose}>
       <Field label="Title"><input className="pp-input" style={{ width: "100%", padding: "9px 12px", fontSize: 14.5 }} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Integration by parts, explained" /></Field>
-      {filled && <div style={{ fontSize: 12, color: "var(--muted)", margin: "-6px 0 12px" }}>Filled in from the YouTube title. Please check the subject and grade.</div>}
+      {filled && <div style={{ fontSize: 12, color: "var(--muted)", margin: "-6px 0 12px" }}>Filled in from YouTube (title and channel name). Please check everything.</div>}
       <TwoUp>
         <Field label="Subject"><SubjectSelect value={subject} onChange={setSubject} /></Field>
         <Field label="Grade"><GradeSelect value={grade} onChange={setGrade} /></Field>
@@ -4503,6 +4506,11 @@ function MainApp({ user, onChangeGrade, onSwitchRole, theme, setTheme }) {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
   usePresenceHeartbeat(user.grade);
+  // The tab bar scrolls sideways on narrow screens; fade its right edge while more tabs are hidden.
+  const navRef = useRef(null);
+  const [navMore, setNavMore] = useState(false);
+  const checkNavMore = useCallback(() => { const n = navRef.current; if (n) setNavMore(n.scrollWidth - n.scrollLeft - n.clientWidth > 6); }, []);
+  useEffect(() => { checkNavMore(); window.addEventListener("resize", checkNavMore); return () => window.removeEventListener("resize", checkNavMore); }, [checkNavMore, user.role, tab]);
   const [showSearch, setShowSearch] = useState(false);
   const [showGrade, setShowGrade] = useState(false);
   const notesShown = useMemo(() => (user.grade ? notes.filter((n) => n.grade === user.grade) : notes), [notes, user.grade]);
@@ -4755,7 +4763,7 @@ function MainApp({ user, onChangeGrade, onSwitchRole, theme, setTheme }) {
               <LogOut size={13} style={{ color: "var(--muted)" }} />
             </button>
           </div>
-          {tab !== "home" && <nav className="pp-scrollbar" style={{ maxWidth: 1040, margin: "0 auto", padding: `0 ${user.role === "admin" ? 12 : 20}px 12px`, display: "flex", gap: user.role === "admin" ? 3 : 12, overflowX: "auto" }}>
+          {tab !== "home" && <nav ref={navRef} onScroll={checkNavMore} className={`pp-scrollbar${navMore ? " pp-nav-more" : ""}${user.role === "admin" ? " pp-nav-admin" : ""}`} style={{ maxWidth: 1040, margin: "0 auto", padding: `0 ${user.role === "admin" ? 12 : 20}px 12px`, display: "flex", gap: user.role === "admin" ? 3 : 12, overflowX: "auto" }}>
             {visibleTabs.map((t) => (
               <div key={t.id} className={`pp-tab ${tab === t.id ? "active" : ""}`} style={{ padding: "10px 2px", fontSize: 14, display: "flex", alignItems: "center", gap: 6 }} onClick={() => setTab(t.id)}>
                 <t.icon size={14} /> {t.label}
