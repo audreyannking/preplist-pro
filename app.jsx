@@ -4772,59 +4772,59 @@ function ContactView({ isAdmin, feedback }) {
 // A symptom ending in * is a general one (tiredness, fever...) that several diseases share. It can be a true
 // symptom, but is never used as a wrong answer, so a wrong option is never secretly right.
 const DX = [
-  { id: "cholera", name: "Cholera", aka: ["vibrio cholerae"], cat: "bacteria",
+  { id: "cholera", name: "Cholera", aka: [], near: [["vibriocholerae", "That is the bacterium that causes it. The question asks for the disease."]], cat: "bacteria",
     clue: "I drank water from a flooded well last week.",
-    sym: ["severe watery diarrhoea", "vomiting", "muscle cramps", "extreme thirst and dehydration*", "sunken eyes", "feeling very weak*"],
+    sym: ["severe watery diarrhoea", "vomiting", "muscle cramps", "dehydration*"],
     cause: "The bacterium Vibrio cholerae.", spread: "Drinking water or eating food contaminated with sewage.",
     treat: "Oral rehydration (water, salts and sugar). Clean water and good sewage treatment prevent it." },
-  { id: "malaria", name: "Malaria", aka: ["plasmodium"], cat: "protist",
+  { id: "malaria", name: "Malaria", aka: [], near: [["plasmodium", "Plasmodium is the organism that causes it. The question asks for the disease."]], cat: "protist",
     clue: "I was bitten by lots of mosquitoes while travelling in a hot, tropical region.",
-    sym: ["recurring high fever*", "shivering and chills", "heavy sweating*", "a pounding headache", "feeling tired*", "pale skin from anaemia*"],
+    sym: ["recurring high fever*", "shivering and chills", "a headache", "sweating*", "tiredness*"],
     cause: "Plasmodium, a single-celled protist.", spread: "The bite of an infected female Anopheles mosquito.",
     treat: "Antimalarial drugs. Prevent it with mosquito nets, repellent and by removing standing water where mosquitoes breed." },
-  { id: "hiv", name: "HIV/AIDS", aka: ["hiv", "aids", "hivaids"], cat: "virus",
+  { id: "hiv", name: "HIV/AIDS", aka: ["hiv", "aids"], near: [], cat: "virus",
     clue: "My body seems to be getting weaker and weaker at fighting off infections.",
-    sym: ["a flu-like illness at first", "swollen glands", "rapid weight loss*", "catching infections again and again", "night sweats*", "tiredness that will not go away*"],
+    sym: ["a flu-like illness at first", "swollen glands", "weight loss*", "catching infections again and again", "tiredness*"],
     cause: "HIV, a virus that attacks white blood cells (lymphocytes).", spread: "Unprotected sex, shared needles, infected blood, and from a mother to her baby.",
     treat: "Antiretroviral drugs control it but do not cure it. Condoms and screened blood help prevent its spread." },
-  { id: "tb", name: "Tuberculosis", aka: ["tb"], cat: "bacteria",
+  { id: "tb", name: "Tuberculosis", aka: ["tb"], near: [], cat: "bacteria",
     clue: "Someone in my crowded home has had a bad cough for months.",
     sym: ["a cough that lasts for weeks*", "coughing up blood", "night sweats*", "weight loss*", "fever*", "chest pain*"],
     cause: "The bacterium Mycobacterium tuberculosis.", spread: "Droplets in the air when an infected person coughs or sneezes.",
     treat: "A long course of antibiotics. The BCG vaccine helps protect against it." },
-  { id: "scurvy", name: "Scurvy", aka: [], cat: "deficiency",
+  { id: "scurvy", name: "Scurvy", aka: [], near: [["vitamincdeficiency", "That is the cause. The question asks for the disease."]], cat: "deficiency",
     clue: "I have eaten almost no fresh fruit or vegetables for months.",
-    sym: ["bleeding gums", "bruising easily", "wounds that heal slowly*", "tiredness*", "painful joints", "loose teeth"],
+    sym: ["bleeding gums", "bruising easily", "wounds that heal slowly*", "tiredness*"],
     cause: "Not enough vitamin C in the diet.", spread: "Not infectious. It is a deficiency disease.",
     treat: "Eat foods rich in vitamin C, such as citrus fruit and tomatoes." },
-  { id: "rickets", name: "Rickets", aka: [], cat: "deficiency",
+  { id: "rickets", name: "Rickets", aka: [], near: [["vitaminddeficiency", "That is the cause. The question asks for the disease."]], cat: "deficiency",
     clue: "I am a child who rarely plays outside in the sun and drinks very little milk.",
-    sym: ["soft, weak bones", "bowed legs", "bone pain", "slow growth*", "tooth problems", "late to start walking"],
+    sym: ["soft, weak bones", "bowed legs", "bone pain", "slow growth*"],
     cause: "Not enough vitamin D (and calcium) for bones to harden properly.", spread: "Not infectious. It is a deficiency disease.",
     treat: "Vitamin D and calcium from oily fish, eggs and dairy foods, plus some sunlight." },
-  { id: "kwashiorkor", name: "Kwashiorkor", aka: ["protein deficiency"], cat: "deficiency",
+  { id: "kwashiorkor", name: "Kwashiorkor", aka: [], near: [["proteindeficiency", "That is the cause. The question asks for the disease."]], cat: "deficiency",
     clue: "My meals are mostly starchy food with almost no meat, fish, eggs or beans.",
-    sym: ["a swollen belly", "very thin arms and legs", "swollen feet and face*", "feeling listless*", "thin, dry hair", "slow growth*"],
+    sym: ["a swollen belly", "very thin arms and legs", "swollen feet and face*", "feeling listless*", "slow growth*"],
     cause: "Not enough protein in the diet.", spread: "Not infectious. It is a deficiency disease.",
     treat: "Foods rich in protein, such as meat, fish, eggs, beans and milk." },
-  { id: "anaemia", name: "Anaemia", aka: ["anemia", "iron deficiency", "iron deficiency anaemia"], cat: "deficiency",
+  { id: "anaemia", name: "Anaemia", aka: ["anemia", "iron deficiency anaemia", "iron deficiency anemia"], near: [["irondeficiency", "That is the cause. The question asks for the disease."]], cat: "deficiency",
     clue: "I hardly ever eat red meat or green leafy vegetables.",
-    sym: ["pale skin*", "feeling tired all the time*", "getting out of breath easily*", "dizziness*", "cold hands and feet", "low energy*"],
+    sym: ["pale skin", "feeling tired all the time*", "getting out of breath easily*", "dizziness"],
     cause: "Not enough iron, so the blood makes too little haemoglobin.", spread: "Not infectious. It is a deficiency disease.",
     treat: "Iron-rich foods such as red meat and spinach, or iron tablets." },
-  { id: "diabetes", name: "Type 1 diabetes", aka: ["diabetes", "type 1", "diabetes type 1", "type one diabetes"], cat: "body",
+  { id: "diabetes", name: "Type 1 diabetes", aka: ["diabetes", "diabetes type 1", "type one diabetes"], near: [["type1", "Name the disease, not just the type."]], cat: "body",
     clue: "I drink huge amounts of water and my blood glucose is always very high.",
-    sym: ["feeling extremely thirsty*", "passing urine very often", "losing weight without trying*", "feeling tired*", "blurred vision", "sweet-smelling breath"],
+    sym: ["feeling extremely thirsty*", "passing urine very often", "high blood glucose", "feeling tired*", "losing weight without trying*"],
     cause: "The pancreas does not make enough insulin, so blood glucose stays too high.", spread: "Not infectious.",
     treat: "Insulin injections, a controlled diet and regular exercise." },
-  { id: "chd", name: "Coronary heart disease", aka: ["chd", "heart disease", "coronary artery disease"], cat: "body",
+  { id: "chd", name: "Coronary heart disease", aka: ["chd"], near: [["heartdisease", "Too general. The disease is coronary heart disease."], ["heartattack", "A heart attack is a result of it, not the name of the disease."], ["coronaryarterydisease", "Close, but the name to give here is coronary heart disease."]], cat: "body",
     clue: "I am 55, I smoke, I eat lots of fatty food and I hardly ever exercise.",
-    sym: ["chest pain or pressure*", "pain spreading to the arm or jaw", "feeling out of breath*", "feeling dizzy*", "swollen ankles*", "a heart attack if an artery is fully blocked"],
+    sym: ["chest pain or pressure*", "pain spreading to the arm or jaw", "feeling out of breath*", "swollen ankles*", "a heart attack if an artery is fully blocked"],
     cause: "Fatty deposits (cholesterol) block the coronary arteries that supply the heart muscle.", spread: "Not infectious. Smoking, a fatty diet and little exercise raise the risk.",
     treat: "A healthy diet, exercise, stopping smoking, medicines, or surgery such as a stent or bypass." },
-  { id: "emphysema", name: "Emphysema", aka: ["copd"], cat: "body",
+  { id: "emphysema", name: "Emphysema", aka: [], near: [["copd", "COPD is a wider group of lung diseases. The disease here is emphysema."], ["chronicbronchitis", "That is a different lung disease. Think about damage to the alveoli."]], cat: "body",
     clue: "I have smoked twenty cigarettes a day for thirty years.",
-    sym: ["constant breathlessness", "wheezing", "coughing up lots of mucus", "struggling to breathe even when resting", "a tight chest*", "feeling out of breath*"],
+    sym: ["constant breathlessness", "wheezing", "coughing up lots of mucus", "struggling to breathe even when resting", "a tight chest*"],
     cause: "Smoking damages the walls of the alveoli, so there is less surface area for gas exchange.", spread: "Not infectious.",
     treat: "Stop smoking. Inhalers and extra oxygen help, but the lung damage cannot be reversed." }
 ];
@@ -4842,16 +4842,23 @@ function gmLev(a, b) {
   for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
   return m[a.length][b.length];
 }
+// Only the disease name (or a listed accepted alternative) counts. No guessing at spellings: a different or
+// vaguer word is marked wrong, as it would be in a mark scheme.
+function gmAccepted(d) { return [d.name, ...d.aka]; }
 function gmMatches(input, d) {
   const x = gmNorm(input);
-  if (!x) return false;
-  return [d.name, ...d.aka].some((n) => { const y = gmNorm(n); if (x === y) return true; const tol = y.length >= 10 ? 2 : y.length >= 6 ? 1 : 0; return tol > 0 && gmLev(x, y) <= tol; });
+  return !!x && gmAccepted(d).some((n) => gmNorm(n) === x);
+}
+function gmNearMiss(input, d) {
+  const x = gmNorm(input);
+  const hit = (d.near || []).find(([k]) => k === x);
+  return hit ? hit[1] : "";
 }
 function gmBuildRound(mode, d) {
   const others = DX.filter((o) => o.id !== d.id);
   if (mode === "diagnose") {
     const specific = gmShuffle(d.syms.filter((s) => !s.g)), general = gmShuffle(d.syms.filter((s) => s.g));
-    const shown = gmShuffle([...specific.slice(0, 2), ...[...specific.slice(2), ...general].slice(0, 1)]).map((s) => s.t);
+    const shown = gmShuffle([...specific.slice(0, 2), ...gmShuffle([...specific.slice(2), ...general])].slice(0, 3)).map((s) => s.t);
     const same = gmShuffle(others.filter((o) => o.cat === d.cat)), rest = gmShuffle(others.filter((o) => o.cat !== d.cat));
     const choices = gmShuffle([d, ...[...same.slice(0, 2), ...rest].slice(0, 3)]);
     return { shown, choices };
@@ -4899,6 +4906,7 @@ function GameModeView() {
   const [text, setText] = useState("");
   const [picked, setPicked] = useState([]);
   const [result, setResult] = useState(null);
+  const [note, setNote] = useState("");
   const [missed, setMissed] = useState([]);
   const [best, setBest] = useLocalState("preplist:gameBest", 0);
   const timer = useRef(0);
@@ -4907,7 +4915,7 @@ function GameModeView() {
 
   function begin(i, q, m) {
     const dis = q[i];
-    setIdx(i); setRound(gmBuildRound(m, dis)); setResult(null); setText(""); setPicked([]);
+    setIdx(i); setRound(gmBuildRound(m, dis)); setResult(null); setNote(""); setText(""); setPicked([]);
     setLook({ skin: gmPick(GM_SKIN), shirt: gmPick(GM_SHIRT), hair: gmPick(GM_HAIR) });
     setPhase("walking");
     clearTimeout(timer.current);
@@ -4923,8 +4931,8 @@ function GameModeView() {
     setResult({ ok, points });
     setPhase("result");
   }
-  function answerChoice(id) { if (phase !== "ask") return; const ok = id === d.id; finish(ok, 10 + Math.min(streak, 3) * 2); }
-  function answerText() { if (phase !== "ask" || !text.trim()) return; const ok = gmMatches(text, d); finish(ok, 10 + Math.min(streak, 3) * 2 + 3); }
+  function answerChoice(id) { if (phase !== "ask") return; setNote(""); const ok = id === d.id; finish(ok, 10 + Math.min(streak, 3) * 2); }
+  function answerText() { if (phase !== "ask" || !text.trim()) return; const ok = gmMatches(text, d); setNote(ok ? "" : gmNearMiss(text, d)); finish(ok, 10 + Math.min(streak, 3) * 2 + 3); }
   function answerSymptoms() {
     if (phase !== "ask" || picked.length === 0) return;
     const mistakes = round.options.filter((o) => (o.ok && !picked.includes(o.t)) || (!o.ok && picked.includes(o.t))).length;
@@ -5033,7 +5041,7 @@ function GameModeView() {
                 <button className="pp-btn pp-btn-primary" style={{ padding: "9px 18px", opacity: text.trim() ? 1 : 0.5 }} disabled={!text.trim()} onClick={answerText}>Diagnose</button>
               </div>
             )}
-            <button className="pp-btn pp-btn-ghost" style={{ padding: "5px 11px", fontSize: 12.5, marginTop: 10 }} onClick={() => setTyping((t) => !t)}>{typing ? "Show choices instead" : "Type the answer instead (+3 bonus)"}</button>
+            <button className="pp-btn pp-btn-ghost" style={{ padding: "5px 11px", fontSize: 12.5, marginTop: 10 }} onClick={() => setTyping((t) => !t)}>{typing ? "Show choices instead" : "Type the answer instead (+3 bonus, exact name only)"}</button>
           </div>
         )}
         {phase === "ask" && mode === "symptoms" && round && (
@@ -5048,6 +5056,7 @@ function GameModeView() {
         {phase === "result" && d && result && (
           <div>
             <div style={{ fontSize: 17, fontWeight: 700, color: result.ok ? "#2E9E5B" : "#C8454A" }}>{result.ok ? (result.partial ? "Almost! One slip." : "Correct!") : mode === "diagnose" ? `Not quite. It was ${d.name}.` : "Not quite."}</div>
+            {note && <div className="pp-sub" style={{ fontSize: 13, margin: "4px 0 0" }}>{note}</div>}
             {mode === "symptoms" && <div style={{ margin: "8px 0", display: "flex", gap: 6, flexWrap: "wrap" }}>
               {round.options.map((o) => <span key={o.t} style={{ padding: "5px 10px", borderRadius: 999, fontSize: 12.5, fontWeight: 600, background: o.ok ? "#DDF3E4" : "color-mix(in srgb, var(--text) 7%, transparent)", color: o.ok ? "#1F6B3C" : "var(--muted)", border: picked.includes(o.t) && !o.ok ? "1.5px solid #C8454A" : "1.5px solid transparent", textDecoration: picked.includes(o.t) && !o.ok ? "line-through" : "none" }}>{o.ok ? "✓ " : ""}{o.t}</span>)}
             </div>}
@@ -5056,6 +5065,7 @@ function GameModeView() {
               <div><b>Cause:</b> {d.cause}</div>
               <div><b>How it spreads:</b> {d.spread}</div>
               <div><b>Treatment and prevention:</b> {d.treat}</div>
+              {mode === "diagnose" && <div><b>Accepted answers:</b> {gmAccepted(d).join(", ")}.</div>}
               {mode === "diagnose" && <div><b>Symptoms:</b> {d.syms.map((s) => s.t).join(", ")}.</div>}
             </div>
             <button className="pp-btn pp-btn-primary" style={{ padding: "10px 22px" }} onClick={next}>{lives <= 0 || idx + 1 >= queue.length ? "See results" : "Next patient"}</button>
