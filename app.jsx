@@ -4171,6 +4171,17 @@ function usePresenceHeartbeat(grade) {
         await sessionPromise;
         const u = auth.currentUser;
         if (!u || !u.isAnonymous) return; // admins are not counted as visitors
+        // Once per device per UTC day: a marker (rules refuse a second one) plus the day's counter, written together.
+        const day = new Date().toISOString().slice(0, 10);
+        if (readLocal("preplist:visitDay", "") !== day) {
+          try { localStorage.setItem("preplist:visitDay", JSON.stringify(day)); } catch { /* best-effort */ }
+          try {
+            const b = db.batch();
+            b.set(db.collection("visitMarks").doc(`${day}_${u.uid}`), { day });
+            b.set(db.collection("visitDays").doc(day), { day, count: firebase.firestore.FieldValue.increment(1) }, { merge: true });
+            await b.commit();
+          } catch { /* already counted today, or counting unavailable */ }
+        }
         await db.collection("presence").doc(u.uid).set({ lastSeen: firebase.firestore.FieldValue.serverTimestamp(), grade: grade || "" });
       } catch { /* counting is best-effort */ }
     };
@@ -4181,8 +4192,119 @@ function usePresenceHeartbeat(grade) {
   }, [grade]);
 }
 
+/* Time-on-tab stats. Counts only seconds where the page is visible and the person did something in the last 2 minutes.
+   Anonymous: one `usage/{uid}` document per device holding seconds and opens per tab. */
+const USAGE_TABS = ["home", "notes", "videos", "files", "papers", "flashcards", "tools", "saved", "survey", "contact"];
+function useUsageTracker(tab, grade) {
+  const acc = useRef({ t: {}, o: {} });
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  useEffect(() => { if (USAGE_TABS.includes(tab)) acc.current.o[tab] = (acc.current.o[tab] || 0) + 1; }, [tab]);
+  useEffect(() => {
+    if (!FIREBASE_READY) return;
+    const sum = (m) => Object.values(m).reduce((x, y) => x + y, 0);
+    const clean = (m) => { const out = {}; if (m && typeof m === "object") USAGE_TABS.forEach((k) => { const n = Number(m[k]); if (Number.isFinite(n) && n > 0) out[k] = Math.min(Math.floor(n), 100000); }); return out; };
+    const pend = readLocal("preplist:usagePending", null);
+    try { localStorage.removeItem("preplist:usagePending"); } catch { /* best-effort */ }
+    if (pend) { const t = clean(pend.t), o = clean(pend.o); Object.keys(t).forEach((k) => { acc.current.t[k] = (acc.current.t[k] || 0) + t[k]; }); Object.keys(o).forEach((k) => { acc.current.o[k] = (acc.current.o[k] || 0) + o[k]; }); }
+    let lastInput = Date.now();
+    const poke = () => { lastInput = Date.now(); };
+    const evs = ["pointerdown", "keydown", "scroll", "touchstart", "mousemove"];
+    evs.forEach((e) => window.addEventListener(e, poke, { passive: true, capture: true }));
+    const tick = setInterval(() => {
+      if (document.visibilityState !== "visible" || Date.now() - lastInput > 120000) return;
+      const k = tabRef.current;
+      if (USAGE_TABS.includes(k)) acc.current.t[k] = (acc.current.t[k] || 0) + 5;
+    }, 5000);
+    const save = () => { const a = acc.current; if (sum(a.t) || sum(a.o)) { try { localStorage.setItem("preplist:usagePending", JSON.stringify(a)); } catch { /* best-effort */ } } };
+    const flush = async () => {
+      const a = acc.current;
+      const secs = sum(a.t);
+      if (!secs) return;
+      if (Date.now() - (Number(readLocal("preplist:usageAt", 0)) || 0) < 60000) return; // another tab just reported
+      try { localStorage.setItem("preplist:usageAt", JSON.stringify(Date.now())); } catch { /* best-effort */ }
+      acc.current = { t: {}, o: {} };
+      const inc = (m) => { const out = {}; Object.keys(m).forEach((k) => { out[k] = firebase.firestore.FieldValue.increment(m[k]); }); return out; };
+      try {
+        await sessionPromise;
+        const u = auth.currentUser;
+        if (!u || !u.isAnonymous) return;
+        await db.collection("usage").doc(u.uid).set({ t: inc(a.t), o: Object.keys(a.o).length ? inc(a.o) : { home: firebase.firestore.FieldValue.increment(0) }, total: firebase.firestore.FieldValue.increment(secs), lastFlush: firebase.firestore.FieldValue.serverTimestamp(), grade: grade || "" }, { merge: true });
+      } catch (e) {
+        if (!e || e.code !== "permission-denied") { Object.keys(a.t).forEach((k) => { acc.current.t[k] = (acc.current.t[k] || 0) + a.t[k]; }); Object.keys(a.o).forEach((k) => { acc.current.o[k] = (acc.current.o[k] || 0) + a.o[k]; }); }
+      }
+    };
+    const timer = setInterval(flush, 120000);
+    const onHide = () => {
+      if (document.visibilityState === "hidden") { flush(); save(); }
+      else { try { localStorage.removeItem("preplist:usagePending"); } catch { /* best-effort */ } }
+    };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", save);
+    return () => { clearInterval(tick); clearInterval(timer); evs.forEach((e) => window.removeEventListener(e, poke, true)); document.removeEventListener("visibilitychange", onHide); window.removeEventListener("pagehide", save); };
+  }, [grade]);
+}
+
+function VisitorsChart({ counts }) {
+  const DAYS = 183;
+  const series = useMemo(() => {
+    const out = [];
+    for (let i = DAYS - 1; i >= 0; i--) { const k = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10); out.push({ k, n: counts[k] || 0 }); }
+    return out;
+  }, [counts]);
+  const W = 640, H = 220, L = 34, R = 10, T = 12, B = 26;
+  const top = Math.max(4, Math.ceil(Math.max(...series.map((p) => p.n)) / 4) * 4);
+  const x = (i) => L + (i / (DAYS - 1)) * (W - L - R);
+  const y = (n) => T + (1 - n / top) * (H - T - B);
+  const line = series.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p.n).toFixed(1)}`).join(" ");
+  const area = `${line} L${x(DAYS - 1).toFixed(1)} ${y(0)} L${x(0).toFixed(1)} ${y(0)} Z`;
+  const months = series.map((p, i) => ({ p, i })).filter(({ p }) => p.k.slice(8) === "01");
+  const monthName = (k) => new Date(`${k}T00:00:00Z`).toLocaleString(undefined, { month: "short", timeZone: "UTC" });
+  const total = series.reduce((a, p) => a + p.n, 0);
+  return (
+    <div className="pp-card pp-sec">
+      <div className="pp-eyebrow">Daily visitors, last 6 months</div>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Daily visitors over the last 6 months. ${total} visits in total.`} style={{ width: "100%", height: "auto", marginTop: 10, display: "block" }}>
+        {[0, 0.5, 1].map((f) => <g key={f}><line x1={L} x2={W - R} y1={y(top * f)} y2={y(top * f)} stroke="var(--border)" strokeWidth="1" /><text x={L - 6} y={y(top * f) + 4} textAnchor="end" fontSize="11" fill="var(--muted)">{Math.round(top * f)}</text></g>)}
+        <path d={area} fill="var(--accent)" fillOpacity="0.14" />
+        <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        {months.map(({ p, i }) => <text key={p.k} x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--muted)">{monthName(p.k)}</text>)}
+        {series.map((p, i) => <rect key={p.k} x={x(i) - (W - L - R) / DAYS / 2} y={T} width={(W - L - R) / DAYS} height={H - T - B} fill="transparent"><title>{`${p.k}: ${p.n} ${p.n === 1 ? "device" : "devices"}`}</title></rect>)}
+      </svg>
+      <div className="pp-sub" style={{ fontSize: 12, marginTop: 8 }}>Each device counts once per day (UTC). History starts the day this was switched on, so earlier months are empty.</div>
+    </div>
+  );
+}
+
+function UsageStats({ usage, visits }) {
+  const label = (k) => (TABS.find((t) => t.id === k) || { label: k }).label;
+  const hours = usage.total / 3600;
+  const fmtHours = hours >= 10 ? Math.round(hours).toLocaleString() : hours.toFixed(1);
+  const minsRows = USAGE_TABS.map((k) => ({ value: k, label: label(k), count: Math.round((usage.secs[k] || 0) / 60) })).filter((r) => r.count).sort((a, b) => b.count - a.count);
+  const openRows = USAGE_TABS.map((k) => ({ value: k, label: label(k), count: usage.opens[k] || 0 })).filter((r) => r.count).sort((a, b) => b.count - a.count);
+  const big = { fontSize: 32, fontWeight: 700, lineHeight: 1.05, letterSpacing: "-0.03em" };
+  const stat = (name, value, note) => <div className="pp-card pp-sec"><div className="pp-eyebrow">{name}</div><div style={{ ...big, marginTop: 10 }}>{value}</div>{note && <div className="pp-sub" style={{ fontSize: 12, marginTop: 6 }}>{note}</div>}</div>;
+  if (!usage.people) return <div className="pp-card"><EmptyState icon={Clock} title="No usage stats yet" body="Time spent per section appears here as students use the site. Make sure the latest Firestore rules are published." /></div>;
+  return (
+    <>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 16 }}>
+        {stat("Students helped", usage.people.toLocaleString(), "Devices that studied here")}
+        {stat("Study hours", fmtHours, "Active time on the site")}
+        {stat("Avg per student", `${Math.round(usage.total / usage.people / 60)} min`, "Active time per device")}
+        {stat("Visits", visits.toLocaleString(), "Device-days, last 6 months")}
+        {minsRows[0] && stat("Most used", minsRows[0].label, `${minsRows[0].count.toLocaleString()} min total`)}
+      </div>
+      {minsRows.length > 0 && <SurveyBars title="Minutes spent by section" rows={minsRows} total={Math.max(1, minsRows.reduce((a, r) => a + r.count, 0))} />}
+      {openRows.length > 0 && <SurveyBars title="Times each section was opened" rows={openRows} total={Math.max(1, openRows.reduce((a, r) => a + r.count, 0))} />}
+      <div className="pp-sub" style={{ fontSize: 12 }}>Stats count only time with the page visible and recent activity. They are anonymous, per device, and measured in the visitor's browser.</div>
+    </>
+  );
+}
+
 function VisitorsView() {
   const notify = useToast();
+  const [hist, setHist] = useState(null);
+  const [usage, setUsage] = useState(null);
   const [rows, setRows] = useState(null);
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
@@ -4192,9 +4314,27 @@ function VisitorsView() {
       const snap = await db.collection("presence").where("lastSeen", ">", cutoff).get({ source: "server" });
       setRows(snap.docs.map((d) => { const x = d.data(); return { seen: x.lastSeen && x.lastSeen.toMillis ? x.lastSeen.toMillis() : 0, grade: x.grade || "" }; }));
     } catch (e) { notify({ kind: "error", text: friendlyDbError(e) }); }
+    try {
+      const from = new Date(Date.now() - 184 * 86400000).toISOString().slice(0, 10);
+      const snap = await db.collection("visitDays").where("day", ">=", from).get({ source: "server" });
+      const m = {}; snap.docs.forEach((d) => { const x = d.data(); if (x && typeof x.count === "number") m[d.id] = x.count; });
+      setHist(m);
+    } catch { setHist((h) => h || {}); }
     setBusy(false);
   }, [notify]);
-  useEffect(() => { load(); const t = setInterval(load, 120000); return () => clearInterval(t); }, [load]);
+  const loadUsage = useCallback(async () => {
+    try {
+      const snap = await db.collection("usage").get({ source: "server" });
+      const secs = {}, opens = {}; let total = 0, people = 0;
+      snap.docs.forEach((d) => {
+        const x = d.data(); if (!x || typeof x.total !== "number") return;
+        people++; total += x.total;
+        USAGE_TABS.forEach((k) => { secs[k] = (secs[k] || 0) + (Number(x.t && x.t[k]) || 0); opens[k] = (opens[k] || 0) + (Number(x.o && x.o[k]) || 0); });
+      });
+      setUsage({ secs, opens, total, people });
+    } catch { setUsage((u) => u || { secs: {}, opens: {}, total: 0, people: 0, none: true }); }
+  }, []);
+  useEffect(() => { load(); loadUsage(); const t = setInterval(load, 120000); return () => clearInterval(t); }, [load, loadUsage]);
 
   if (!rows) return <Loading label="Counting visitors…" />;
   const now = Date.now();
@@ -4207,13 +4347,15 @@ function VisitorsView() {
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <div className="pp-sub" style={{ flex: 1, fontSize: 13 }}>One device counts once, even with several tabs open. Updates every 2 minutes.</div>
-        <button className="pp-btn pp-btn-ghost" onClick={load} disabled={busy}>{busy ? "Refreshing…" : "Refresh"}</button>
+        <button className="pp-btn pp-btn-ghost" onClick={() => { load(); loadUsage(); }} disabled={busy}>{busy ? "Refreshing…" : "Refresh"}</button>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 16 }}>
         {stat("Online now", active.length)}
         {stat("Last hour", lastHour)}
         {stat("Last 24 hours", rows.length)}
       </div>
+      {hist && <VisitorsChart counts={hist} />}
+      {usage && <UsageStats usage={usage} visits={hist ? Object.values(hist).reduce((a, b) => a + b, 0) : 0} />}
       {gradeRows.length ? <SurveyBars title="Online now, by grade" rows={gradeRows} total={active.length} /> : <div className="pp-card"><EmptyState icon={Users} title="Nobody online right now" body="Students show up here while they have the site open." /></div>}
     </div>
   );
@@ -5064,6 +5206,7 @@ function MainApp({ user, onChangeGrade, onSwitchRole, theme, setTheme }) {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
   usePresenceHeartbeat(user.grade);
+  useUsageTracker(tab, user.grade);
   // The tab bar scrolls sideways on narrow screens; fade its right edge while more tabs are hidden.
   const navRef = useRef(null);
   const [navMore, setNavMore] = useState(false);

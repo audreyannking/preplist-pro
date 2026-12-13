@@ -143,6 +143,72 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Daily visitor tally for the Visitors chart. A device may add itself once per UTC day: it creates a
+    // marker (create-only, so a second try is refused) and bumps that day's counter by exactly 1 in the same write.
+    function dayStr(t) {
+      return string(t.year()) + '-' + (t.month() < 10 ? '0' : '') + string(t.month()) + '-' + (t.day() < 10 ? '0' : '') + string(t.day());
+    }
+    match /visitMarks/{id} {
+      allow create: if signedIn()
+        && request.auth.token.firebase.sign_in_provider == 'anonymous'
+        && id == dayStr(request.time) + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['day'])
+        && request.resource.data.day == dayStr(request.time);
+    }
+    match /visitDays/{day} {
+      allow read: if isAdmin();
+      allow create: if signedIn()
+        && request.auth.token.firebase.sign_in_provider == 'anonymous'
+        && day == dayStr(request.time)
+        && request.resource.data.keys().hasOnly(['day', 'count'])
+        && request.resource.data.day == day
+        && request.resource.data.count == 1
+        && !exists(/databases/$(database)/documents/visitMarks/$(day + '_' + request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/visitMarks/$(day + '_' + request.auth.uid));
+      allow update: if signedIn()
+        && request.auth.token.firebase.sign_in_provider == 'anonymous'
+        && day == dayStr(request.time)
+        && request.resource.data.keys().hasOnly(['day', 'count'])
+        && request.resource.data.day == day
+        && request.resource.data.count == resource.data.count + 1
+        && !exists(/databases/$(database)/documents/visitMarks/$(day + '_' + request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/visitMarks/$(day + '_' + request.auth.uid));
+    }
+
+    // Time-on-tab stats: one document per anonymous login. A device can report about once a minute, and the
+    // seconds it adds can't exceed the real time since its last report, so one device can't fake hours.
+    function tabOk(d, k) {
+      return d.t.get(k, 0) is int && d.t.get(k, 0) >= 0 && d.t.get(k, 0) <= d.total
+        && d.o.get(k, 0) is int && d.o.get(k, 0) >= 0 && d.o.get(k, 0) <= 100000;
+    }
+    function validUsage(d) {
+      return d.keys().hasOnly(['t', 'o', 'total', 'lastFlush', 'grade'])
+        && d.keys().hasAll(['t', 'o', 'total', 'lastFlush', 'grade'])
+        && d.t is map && d.o is map
+        && d.t.keys().hasOnly(['home', 'notes', 'videos', 'files', 'papers', 'flashcards', 'tools', 'saved', 'survey', 'contact'])
+        && d.o.keys().hasOnly(['home', 'notes', 'videos', 'files', 'papers', 'flashcards', 'tools', 'saved', 'survey', 'contact'])
+        && d.total is int && d.total >= 0
+        && d.lastFlush == request.time
+        && d.grade is string && d.grade.size() <= 20
+        && tabOk(d, 'home') && tabOk(d, 'notes') && tabOk(d, 'videos') && tabOk(d, 'files') && tabOk(d, 'papers')
+        && tabOk(d, 'flashcards') && tabOk(d, 'tools') && tabOk(d, 'saved') && tabOk(d, 'survey') && tabOk(d, 'contact');
+    }
+    match /usage/{id} {
+      allow read, delete: if isAdmin();
+      allow create: if signedIn()
+        && request.auth.token.firebase.sign_in_provider == 'anonymous'
+        && request.auth.uid == id
+        && validUsage(request.resource.data)
+        && request.resource.data.total <= 900;
+      allow update: if signedIn()
+        && request.auth.token.firebase.sign_in_provider == 'anonymous'
+        && request.auth.uid == id
+        && validUsage(request.resource.data)
+        && request.time > resource.data.lastFlush + duration.value(50, 's')
+        && request.resource.data.total >= resource.data.total
+        && request.resource.data.total - resource.data.total <= (request.time - resource.data.lastFlush).seconds() + 30;
+    }
+
     // Anything else is closed.
     match /{document=**} { allow read, write: if false; }
   }
