@@ -634,6 +634,11 @@ function GlobalStyle() {
       .pp-strip { display: grid; gap: 14px; margin-bottom: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .pp-strip > :nth-child(3) { grid-column: 1 / -1; }
       @media (min-width: 700px) { .pp-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pp-strip > :nth-child(3) { grid-column: auto; order: 2; } .pp-strip > :nth-child(2) { order: 3; } }
+      .pp-home-grid { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      @media (min-width: 760px) { .pp-home-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } }
+      .pp-tile { appearance: none; -webkit-appearance: none; text-align: left; font: inherit; color: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 10px; padding: 18px; min-height: 132px; width: 100%; }
+      .pp-tile:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(13,27,42,0.06), 0 10px 24px rgba(13,27,42,0.08); border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+      .pp-tile-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
       .pp-two { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
       @media (min-width: 800px) { .pp-two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       .pp-grid-tools { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
@@ -3597,13 +3602,17 @@ function ToolsView() {
   const SECTIONS = [["today", "Today"], ["grades", "Grades"], ["exams", "Exams"]];
   return (
     <div>
-      <div className="pp-sub" style={{ fontSize: 12.5, marginBottom: 14 }}>
-        Made for students following the SABIS curriculum. This is an independent student project and is not affiliated with, endorsed by or sponsored by SABIS. SABIS is a trademark of its owner.
-      </div>
       <div className="pp-seg" role="tablist" aria-label="Tracker sections" style={{ marginBottom: 20 }}>
         {SECTIONS.map(([id, label]) => <button key={id} role="tab" aria-selected={sub === id} onClick={() => setSub(id)}>{label}</button>)}
       </div>
-      {sub === "grades" && <GradeTrackerCard />}
+      {sub === "grades" && (
+        <div>
+          <div className="pp-sub" style={{ fontSize: 12.5, marginBottom: 14 }}>
+            The grade tracker is made for students following the SABIS curriculum. This is an independent student project and is not affiliated with, endorsed by or sponsored by SABIS. SABIS is a trademark of its owner.
+          </div>
+          <GradeTrackerCard />
+        </div>
+      )}
       {sub === "exams" && (
         <div className="pp-two">
           <CountdownCard items={exams} setItems={setExams} />
@@ -4350,7 +4359,47 @@ function ContactView({ isAdmin, feedback }) {
 /* App shell                                                              */
 /* ---------------------------------------------------------------------- */
 
+const HOME_TILES = [
+  { id: "notes", label: "Notes", sub: "Read and save class notes", icon: BookOpen },
+  { id: "videos", label: "Videos", sub: "Watch lessons and walkthroughs", icon: VideoIcon },
+  { id: "files", label: "Files", sub: "Worksheets, books and PDFs", icon: Folder },
+  { id: "papers", label: "Past Papers", sub: "Find papers and mark schemes", icon: FileText },
+  { id: "flashcards", label: "Study Hub", sub: "Flashcards and study techniques", icon: Star },
+  { id: "tools", label: "Tracker", sub: "Streak, grades and exam countdowns", icon: Clock },
+  { id: "survey", label: "Survey", sub: "Tell us how to make this better", icon: ListChecks },
+  { id: "contact", label: "Contact", sub: "Get in touch with us", icon: Mail }
+];
+const HOME_ADMIN_TILES = [
+  { id: "survey-inbox", label: "Survey Inbox", sub: "Answers and suggestions", icon: MessageSquare },
+  { id: "visitors", label: "Visitors", sub: "Who is using the site", icon: Users }
+];
+
+function HomeView({ isAdmin, onGo }) {
+  const tiles = isAdmin ? [...HOME_TILES, ...HOME_ADMIN_TILES] : HOME_TILES;
+  return (
+    <div>
+      <div style={{ textAlign: "center", maxWidth: 560, margin: "6px auto 28px" }}>
+        <BookLogo size={56} style={{ margin: "0 auto 10px" }} />
+        <div className="pp-serif" style={{ fontSize: 30, fontWeight: 700, lineHeight: 1.15 }}>What do you want to study today?</div>
+        <div className="pp-sub" style={{ marginTop: 8, fontSize: 14 }}>Free study resources for grades 7 to 12. Pick a section to start.</div>
+      </div>
+      <div className="pp-home-grid">
+        {tiles.map((t) => (
+          <button key={t.id} className="pp-card pp-tile" onClick={() => onGo(t.id)}>
+            <span className="pp-tile-ic"><t.icon size={20} /></span>
+            <span>
+              <span style={{ display: "block", fontSize: 15.5, fontWeight: 700, letterSpacing: "-0.01em" }}>{t.label}</span>
+              <span className="pp-sub" style={{ display: "block", fontSize: 12.5, marginTop: 3 }}>{t.sub}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const TABS = [
+  { id: "home", label: "Home", icon: LayoutGrid },
   { id: "notes", label: "Notes", icon: BookOpen },
   { id: "videos", label: "Videos", icon: VideoIcon },
   { id: "files", label: "Files", icon: Folder },
@@ -4367,7 +4416,7 @@ const TABS = [
 function MainApp({ user, onChangeGrade, onSwitchRole, theme, setTheme }) {
   // Only subscribe to a collection once a tab that needs it is opened — keeps
   // the number of database reads per visitor (and the free-plan quota) low.
-  const [wanted, setWanted] = useState(() => new Set(["notes"]));
+  const [wanted, setWanted] = useState(() => new Set());
   const want = useCallback((...names) => setWanted((prev) => (names.every((n) => prev.has(n)) ? prev : new Set([...prev, ...names]))), []);
   const [notes, notesReady] = useCollection("notes", undefined, wanted.has("notes"));
   const [videos, videosReady] = useCollection("videos", undefined, wanted.has("videos"));
@@ -4378,7 +4427,7 @@ function MainApp({ user, onChangeGrade, onSwitchRole, theme, setTheme }) {
   const [surveySuggestions, surveySuggestionsReady] = useCollection("suggestions", { orderBy: "createdAt" }, wanted.has("suggestions"));
 
   // Each tab gets a browser history entry, so the phone's Back gesture returns to the previous tab instead of leaving the site.
-  const [tab, setTabRaw] = useState(() => (window.history.state && window.history.state.ppTab) || "notes");
+  const [tab, setTabRaw] = useState(() => (window.history.state && window.history.state.ppTab) || "home");
   const tabRef = useRef(tab);
   const setTab = useCallback((t) => {
     if (t === tabRef.current) return;
@@ -4388,7 +4437,7 @@ function MainApp({ user, onChangeGrade, onSwitchRole, theme, setTheme }) {
   }, []);
   useEffect(() => {
     try { window.history.replaceState({ ppTab: tabRef.current }, ""); } catch { /* optional */ }
-    const onPop = (e) => { const t = (e.state && e.state.ppTab) || "notes"; tabRef.current = t; setTabRaw(t); };
+    const onPop = (e) => { const t = (e.state && e.state.ppTab) || "home"; tabRef.current = t; setTabRaw(t); };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
@@ -4398,7 +4447,7 @@ function MainApp({ user, onChangeGrade, onSwitchRole, theme, setTheme }) {
   const notesShown = useMemo(() => (user.grade ? notes.filter((n) => n.grade === user.grade) : notes), [notes, user.grade]);
   const videosShown = useMemo(() => (user.grade ? videos.filter((v) => v.grade === user.grade) : videos), [videos, user.grade]);
   const filesShown = useMemo(() => (user.grade ? libraryFiles.filter((f) => !f.grade || f.grade === user.grade || f.grade === ALL_GRADES) : libraryFiles), [libraryFiles, user.grade]);
-  const TAB_NEEDS = { notes: ["notes"], videos: ["videos"], files: ["files"], papers: [], saved: ["notes", "videos", "files"], tools: [], flashcards: ["flashcards"], survey: [], contact: [], visitors: [], "survey-inbox": ["surveyResponses", "suggestions"] };
+  const TAB_NEEDS = { home: [], notes: ["notes"], videos: ["videos"], files: ["files"], papers: [], saved: ["notes", "videos", "files"], tools: [], flashcards: ["flashcards"], survey: [], contact: [], visitors: [], "survey-inbox": ["surveyResponses", "suggestions"] };
   useEffect(() => { want(...(TAB_NEEDS[tab] || [])); if (tab === "contact" && user.role === "admin") want("feedback"); }, [tab, want]);
   useEffect(() => { if (showSearch) want("notes", "videos", "files"); }, [showSearch, want]);
   const [toast, setToast] = useState(null);
@@ -4634,7 +4683,7 @@ function MainApp({ user, onChangeGrade, onSwitchRole, theme, setTheme }) {
         <GlobalStyle />
         <header style={{ borderBottom: "1px solid var(--border)", position: "sticky", top: 0, background: "color-mix(in srgb, var(--bg) 82%, transparent)", backdropFilter: "saturate(1.4) blur(14px)", WebkitBackdropFilter: "saturate(1.4) blur(14px)", zIndex: 40 }}>
           <div className="pp-header-row" style={{ maxWidth: 1040, margin: "0 auto", padding: "14px 20px", display: "flex", alignItems: "center", gap: 12 }}>
-            <div className="pp-serif pp-header-title" style={{ fontSize: 19, fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}><BookLogo size={26} /> PrepList Pro</div>
+            <div className="pp-serif pp-header-title" role="button" tabIndex={0} title="Home" onClick={() => setTab("home")} onKeyDown={(e) => { if (e.key === "Enter") setTab("home"); }} style={{ fontSize: 19, fontWeight: 700, display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}><BookLogo size={26} /> PrepList Pro</div>
             <div style={{ flex: 1 }} />
             <button className="pp-btn pp-btn-ghost" style={{ padding: 8, borderRadius: 999 }} onClick={() => setShowSearch(true)} aria-label="Search everything"><Search size={16} /></button>
             <button className="pp-btn pp-btn-ghost" style={{ padding: 8, borderRadius: 999 }} onClick={() => setTheme(theme === "light" ? "dark" : "light")} aria-label="Toggle dark mode">{theme === "light" ? <Moon size={16} /> : <Sun size={16} />}</button>
@@ -4645,18 +4694,19 @@ function MainApp({ user, onChangeGrade, onSwitchRole, theme, setTheme }) {
               <LogOut size={13} style={{ color: "var(--muted)" }} />
             </button>
           </div>
-          <nav className="pp-scrollbar" style={{ maxWidth: 1040, margin: "0 auto", padding: `0 ${user.role === "admin" ? 12 : 20}px 12px`, display: "flex", gap: user.role === "admin" ? 3 : 12, overflowX: "auto" }}>
+          {tab !== "home" && <nav className="pp-scrollbar" style={{ maxWidth: 1040, margin: "0 auto", padding: `0 ${user.role === "admin" ? 12 : 20}px 12px`, display: "flex", gap: user.role === "admin" ? 3 : 12, overflowX: "auto" }}>
             {visibleTabs.map((t) => (
               <div key={t.id} className={`pp-tab ${tab === t.id ? "active" : ""}`} style={{ padding: "10px 2px", fontSize: 14, display: "flex", alignItems: "center", gap: 6 }} onClick={() => setTab(t.id)}>
                 <t.icon size={14} /> {t.label}
               </div>
             ))}
-          </nav>
+          </nav>}
         </header>
 
         <main style={{ maxWidth: 1040, margin: "0 auto", padding: "26px 20px 90px" }}>
           {!dataReady ? <Loading label="Loading…" /> : (
             <>
+              {tab === "home" && <HomeView isAdmin={user.role === "admin"} onGo={setTab} />}
               {tab === "notes" && <NotesView notes={notesShown} user={user} onAddNote={addNote} onDeleteNote={deleteNote} onEditNote={editNote} lastNoteId={lastNoteId} setLastNoteId={setLastNoteId} savedNoteIds={savedNoteIds} onToggleSavedNote={onToggleSavedNote} />}
               {tab === "videos" && <VideosView videos={videosShown} user={user} onAddVideo={addVideo} onDeleteVideo={deleteVideo} onEditVideo={(v, patch) => updateItem("videos", v.id, patch)} lastVideoId={lastVideoId} setLastVideoId={setLastVideoId} savedVideoIds={savedVideoIds} onToggleSavedVideo={onToggleSavedVideo} />}
               {tab === "files" && <FilesView files={filesShown} user={user} onAddFile={addLibraryFile} onDeleteFile={deleteLibraryFile} onEditFile={(f, patch) => updateItem("libraryFiles", f.id, patch)} onDownloadFile={downloadLibraryFile} lastFileId={lastFileId} setLastFileId={setLastFileId} savedFileIds={savedFileIds} onToggleSavedFile={onToggleSavedFile} />}
