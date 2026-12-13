@@ -1162,7 +1162,7 @@ function PhotoPicker({ value, onChange, required }) {
   );
 }
 
-const MAX_NOTE_PHOTOS = 10;
+const MAX_NOTE_PHOTOS = 15;
 function MultiPhotoPicker({ value, onChange, max = MAX_NOTE_PHOTOS }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(0);
@@ -1396,7 +1396,7 @@ function AddNoteModal({ onClose, onSubmit }) {
         </div>
       </Field>
       {type === "text" ? <Field label="Notes"><MathToolbar textareaRef={textRef} value={text} setValue={setText} /><textarea ref={textRef} className="pp-input" style={{ width: "100%", padding: "9px 12px", fontSize: 14, minHeight: 110, resize: "vertical", fontFamily: "inherit" }} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste or write the notes…" /></Field>
-        : <Field label="Photos or scanned pages (up to 10)"><MultiPhotoPicker value={images} onChange={setImages} /></Field>}
+        : <Field label="Photos or scanned pages (up to 15)"><MultiPhotoPicker value={images} onChange={setImages} /></Field>}
       <button className="pp-btn pp-btn-primary" style={{ width: "100%", padding: "10px 0", opacity: canSubmit ? 1 : 0.5 }} disabled={!canSubmit || busy}
         onClick={async () => { setBusy(true); try { rememberUploadYear(year); await onSubmit({ title: title.trim(), subject, grade, academicYear: year, description: description.trim(), type, content: type === "text" ? text.trim() : images }, (d, n) => setProg([d, n])); } finally { setBusy(false); setProg(null); } }}>
         {busy ? (prog ? `Uploading photo ${prog[0]} of ${prog[1]}… keep this open` : "Publishing… keep this open") : "Publish note"}
@@ -3270,10 +3270,102 @@ function DayBadge({ d }) {
     </div>
   );
 }
+const SESSION_LABEL = { AM: "Morning", PM: "Afternoon", EV: "Evening", Window: "Exam window" };
+const CAM_ZONES = ["3", "1", "2", "4", "5", "6"];
+const DATE_BOARDS = [["cambridge", "Cambridge"], ["edexcel", "Edexcel"], ["ap", "AP"], ["sat", "SAT"], ["aqa", "AQA"]];
+function longDate(iso) { return new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" }); }
+
+function ExamDatesModal({ existing, onAdd, onClose }) {
+  const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [board, setBoard] = useState("cambridge");
+  const [zone, setZone] = useState("3");
+  const [level, setLevel] = useState("");
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    fetch("exams-2027.json" + (window.__ppVersion ? "?v=" + encodeURIComponent(window.__ppVersion) : "")).then((r) => r.json()).then(setData).catch(() => setFailed(true));
+  }, []);
+  useEffect(() => { setLevel(""); setQ(""); }, [board]);
+
+  // Every board is turned into the same row shape: what to add, its date, the line shown, and a note.
+  const all = useMemo(() => {
+    if (!data) return [];
+    if (board === "cambridge") return (data.cambridge[zone] || []).map(([ql, subj, code, date, ses]) => ({ level: ql, name: `Cambridge ${ql} · ${subj} ${code}`, title: subj, sub: `${ql} · ${code}`, date, ses }));
+    if (board === "edexcel") return [["igcse", "Int. GCSE"], ["ial", "Int. A Level"]].flatMap(([k, ql]) => (data.edexcel[k] || []).map(([subj, code, date, ses, ti]) => ({ level: ql, name: `Edexcel ${ql} · ${subj} ${code}`, title: subj, sub: `${ql} · ${code} · ${ti}`, date, ses })));
+    if (board === "ap") return (data.ap || []).map(([subj, date]) => ({ level: "", name: `AP ${subj}`, title: `AP ${subj}`, sub: "AP exam", date, ses: "" }));
+    if (board === "sat") return (data.sat || []).map(([date, reg, soon]) => ({ level: soon ? "Expected" : "Confirmed", name: "SAT", title: "SAT", sub: soon ? "Expected date. Not confirmed yet." : `Register by ${longDate(reg)}`, date, ses: "" }));
+    return [];
+  }, [data, board, zone]);
+  const levels = useMemo(() => Array.from(new Set(all.map((r) => r.level).filter(Boolean))), [all]);
+  const rows = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return all.filter((r) => (!level || r.level === level) && (!t || `${r.title} ${r.sub}`.toLowerCase().includes(t))).sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
+  }, [all, level, q]);
+  const has = (r) => existing.some((e) => e.name === r.name && e.date === r.date);
+  const addable = rows.filter((r) => !has(r));
+  const NOTE = {
+    cambridge: "From Cambridge's final June 2027 timetables. UAE schools are normally in Zone 3. Not sure? Ask your school's exams officer.",
+    edexcel: "From Pearson's final Summer 2027 timetables. Start times depend on your country, so check Pearson's start-times page.",
+    ap: "From College Board's 2027 AP schedule. Start times depend on your school's location. Late testing is May 17 to 21, 2027.",
+    sat: "From College Board's SAT dates page. Dates apply to the US and international students.",
+  };
+  return (
+    <Modal title="2027 exam dates" onClose={onClose} wide>
+      <div className="pp-chips" style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
+        {DATE_BOARDS.map(([id, label]) => <button key={id} className={`pp-chip ${board === id ? "selected" : ""}`} onClick={() => setBoard(id)}>{label}</button>)}
+      </div>
+      {board === "aqa" ? (
+        <div className="pp-sub" style={{ fontSize: 13.5 }}>
+          I couldn't get AQA's or OxfordAQA's day-by-day timetable, so I haven't listed their papers rather than guess dates. OxfordAQA says its May/June 2027 series begins on 26 April 2027, with papers timetabled from 11 May to 8 June 2027. For your exact paper dates, use the timetable on <a href="https://www.oxfordaqa.com/dates-and-timetables/" target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent)" }}>OxfordAQA's dates page</a>, then add each date with the Add button on the Exams page.
+        </div>
+      ) : failed ? <div className="pp-sub">Couldn't load the dates. Check your connection and try again.</div> : !data ? <Loading label="Loading dates…" /> : (
+        <>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+            {board === "cambridge" && (
+              <select className="pp-select pp-field" aria-label="Cambridge zone" value={zone} onChange={(e) => setZone(e.target.value)} style={{ flex: "1 1 150px" }}>
+                {CAM_ZONES.map((z) => <option key={z} value={z}>Zone {z}{z === "3" ? " (UAE)" : ""}</option>)}
+              </select>
+            )}
+            {levels.length > 1 && (
+              <select className="pp-select pp-field" aria-label="Level" value={level} onChange={(e) => setLevel(e.target.value)} style={{ flex: "1 1 150px" }}>
+                <option value="">All levels</option>
+                {levels.map((l) => <option key={l} value={l}>{l}</option>)}
+              </select>
+            )}
+            {board !== "sat" && <input className="pp-input pp-field" aria-label="Search subject" placeholder="Search a subject, e.g. Physics" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: "2 1 180px" }} />}
+          </div>
+          <div className="pp-sub" style={{ fontSize: 12, marginBottom: 10 }}>{NOTE[board]} Always check your own timetable with your school.</div>
+          {board !== "sat" && addable.length > 1 && addable.length <= 20 && (
+            <button className="pp-btn pp-btn-primary" style={{ width: "100%", padding: "9px 0", marginBottom: 10 }} onClick={() => addable.forEach((r) => onAdd(r.name, r.date))}>Add all {addable.length} shown</button>
+          )}
+          <div style={{ maxHeight: "50dvh", overflowY: "auto" }}>
+            {rows.length === 0 ? <div className="pp-sub" style={{ padding: "8px 0" }}>{board === "cambridge" || board === "edexcel" ? "Nothing matches. Try another subject or level." : "Nothing matches."}</div> : rows.slice(0, 120).map((r, i) => {
+              const added = has(r);
+              return (
+                <div key={`${r.name}|${r.date}|${i}`} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 0", borderTop: i ? "1px solid var(--border)" : "none" }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 600 }}>{r.title}</div>
+                    <div className="pp-sub" style={{ fontSize: 12 }}>{r.sub}</div>
+                    <div style={{ fontSize: 12.5, marginTop: 2 }}>{longDate(r.date)}{r.ses ? ` · ${SESSION_LABEL[r.ses] || r.ses}` : ""}</div>
+                  </div>
+                  <button className="pp-btn pp-btn-ghost" style={{ padding: "6px 12px", fontSize: 12.5, opacity: added ? 0.55 : 1 }} disabled={added} onClick={() => onAdd(r.name, r.date)}>{added ? "Added" : "Add"}</button>
+                </div>
+              );
+            })}
+            {rows.length > 120 && <div className="pp-sub" style={{ padding: "10px 0", fontSize: 12.5 }}>Showing the first 120. Search or pick a level to narrow it down.</div>}
+          </div>
+        </>
+      )}
+    </Modal>
+  );
+}
+
 function CountdownCard({ items, setItems }) {
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
   const sorted = [...items].sort((a, b) => a.date.localeCompare(b.date));
+  const [showDates, setShowDates] = useState(false);
+  const addOfficial = (n, d) => setItems((prev) => ((prev || []).some((e) => e.name === n && e.date === d) ? prev : [...(prev || []), { id: uid(), name: n, date: d }]));
   function add() {
     if (!name.trim() || !date) return;
     setItems((prev) => [...(prev || []), { id: uid(), name: name.trim(), date }]);
@@ -3281,7 +3373,11 @@ function CountdownCard({ items, setItems }) {
   }
   return (
     <div className="pp-card pp-sec">
-      <div className="pp-eyebrow">Exam countdown</div>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+        <div className="pp-eyebrow">Exam countdown</div>
+        <button className="pp-btn pp-btn-ghost" style={{ padding: "6px 12px", fontSize: 12.5 }} onClick={() => setShowDates(true)}>Browse 2027 exam dates</button>
+      </div>
+      {showDates && <ExamDatesModal existing={items} onAdd={addOfficial} onClose={() => setShowDates(false)} />}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "12px 0 6px" }}>
         <input className="pp-input pp-field" style={{ flex: "1 1 100%" }} placeholder="Exam, e.g. Physics Paper 4" value={name} onChange={(e) => setName(e.target.value)} />
         <input className="pp-input pp-field" type="date" aria-label="Exam date" style={{ flex: 1, minWidth: 130 }} value={date} onChange={(e) => setDate(e.target.value)} />
