@@ -547,7 +547,7 @@ function roleLabel(role) { return role === "admin" ? "Admin" : "Student"; }
 function GlobalStyle() {
   return (
     <style>{`
-      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+      @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Fraunces:wght@600;700&display=swap');
       .pp-root {
         --bg-light: #F5F3E6; --surface-light: #FFFFFF; --accent-light: #415A77; --field-light: #FBFAF4;
         --text-light: #0D1B2A; --muted-light: #5B6B7C; --border-light: #E4DEC8;
@@ -567,10 +567,10 @@ function GlobalStyle() {
         --accent-fg: var(--accent-fg-dark); --accent-ink: var(--accent-ink-dark); --sage: var(--sage-dark); --sage-ink: var(--sage-ink-dark);
       }
       .pp-root {
-        background: var(--bg); color: var(--text); font-family: 'Inter', -apple-system, system-ui, sans-serif;
+        background: var(--bg); color: var(--text); font-family: 'Plus Jakarta Sans', -apple-system, system-ui, sans-serif;
         min-height: 100%; transition: background 0.25s ease, color 0.25s ease;
       }
-      .pp-serif { font-family: 'Inter', -apple-system, system-ui, sans-serif; letter-spacing: -0.015em; }
+      .pp-serif { font-family: 'Fraunces', Georgia, 'Times New Roman', serif; letter-spacing: -0.01em; }
       .pp-root *:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
       .pp-card { background: var(--surface); border: 1px solid var(--border); position: relative; border-radius: 16px !important; box-shadow: 0 1px 2px rgba(13,27,42,0.04), 0 4px 14px rgba(13,27,42,0.04); transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease; }
       .pp-root[data-theme='dark'] .pp-card { box-shadow: none; }
@@ -581,7 +581,7 @@ function GlobalStyle() {
       .pp-cover-btn { background: rgba(255,255,255,0.6); color: inherit; border: none; border-radius: 999px; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background 0.15s ease, transform 0.12s ease; }
       .pp-cover-btn:hover { background: rgba(255,255,255,0.9); }
       .pp-cover-btn:active { transform: scale(0.94); }
-      .pp-btn { font-family: 'Inter', -apple-system, system-ui, sans-serif; font-weight: 600; border-radius: 10px !important; letter-spacing: -0.005em;
+      .pp-btn { font-family: 'Plus Jakarta Sans', -apple-system, system-ui, sans-serif; font-weight: 600; border-radius: 10px !important; letter-spacing: -0.005em;
         transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease; cursor: pointer; }
       .pp-btn:active { transform: translateY(1px); }
       .pp-btn:disabled { cursor: default; opacity: 0.6; }
@@ -589,10 +589,10 @@ function GlobalStyle() {
       .pp-btn-primary:hover { filter: brightness(1.04); }
       .pp-btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
       .pp-btn-ghost:hover { background: var(--surface); }
-      .pp-input, .pp-select { background: var(--field); border: 1px solid var(--border); color: var(--text); border-radius: 10px !important; font-family: 'Inter', -apple-system, system-ui, sans-serif; }
+      .pp-input, .pp-select { background: var(--field); border: 1px solid var(--border); color: var(--text); border-radius: 10px !important; font-family: 'Plus Jakarta Sans', -apple-system, system-ui, sans-serif; }
       .pp-input:focus, .pp-select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
       .pp-input::placeholder { color: var(--muted); }
-      .pp-tab { font-family: 'Inter', -apple-system, system-ui, sans-serif; font-weight: 600; color: var(--muted); border-radius: 999px; cursor: pointer; white-space: nowrap; transition: background 0.15s ease, color 0.15s ease; padding: 7px 13px !important; }
+      .pp-tab { font-family: 'Plus Jakarta Sans', -apple-system, system-ui, sans-serif; font-weight: 600; color: var(--muted); border-radius: 999px; cursor: pointer; white-space: nowrap; transition: background 0.15s ease, color 0.15s ease; padding: 7px 13px !important; }
       .pp-tab:hover { color: var(--text); background: color-mix(in srgb, var(--accent) 8%, transparent); }
       .pp-tab.active { color: var(--accent-fg); background: var(--accent); }
       .pp-scrollbar::-webkit-scrollbar { height: 0; width: 6px; }
@@ -600,9 +600,9 @@ function GlobalStyle() {
       .pp-scrollbar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
       .pp-file-slot { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--bg); }
       .pp-search-row:hover { background: var(--bg); }
-      .pp-file-input { display: block; font-family: 'Inter', -apple-system, system-ui, sans-serif; font-size: 12px; color: var(--muted); max-width: 190px; }
+      .pp-file-input { display: block; font-family: 'Plus Jakarta Sans', -apple-system, system-ui, sans-serif; font-size: 12px; color: var(--muted); max-width: 190px; }
       .pp-file-input::file-selector-button {
-        font-family: 'Inter', -apple-system, system-ui, sans-serif; font-weight: 600; font-size: 12.5px;
+        font-family: 'Plus Jakarta Sans', -apple-system, system-ui, sans-serif; font-weight: 600; font-size: 12.5px;
         padding: 6px 11px; border-radius: 7px; border: 1px solid var(--border);
         background: transparent; color: var(--text); cursor: pointer; margin-right: 8px;
         transition: background 0.15s ease;
@@ -610,7 +610,7 @@ function GlobalStyle() {
       .pp-file-input::file-selector-button:hover { background: var(--surface); }
       .pp-role-card { border: 1.5px solid var(--border); border-radius: 10px; padding: 14px; cursor: pointer; text-align: left; background: var(--bg); color: var(--text); font: inherit; appearance: none; -webkit-appearance: none; transition: border-color 0.12s ease, background 0.12s ease; }
       .pp-role-card:hover { border-color: var(--accent); }
-      .pp-chip { border: 1.5px solid var(--border); border-radius: 999px; padding: 6px 13px; font-size: 13px; cursor: pointer; background: var(--bg); color: var(--text); font-family: 'Inter', -apple-system, system-ui, sans-serif; font-weight: 600; }
+      .pp-chip { border: 1.5px solid var(--border); border-radius: 999px; padding: 6px 13px; font-size: 13px; cursor: pointer; background: var(--bg); color: var(--text); font-family: 'Plus Jakarta Sans', -apple-system, system-ui, sans-serif; font-weight: 600; }
       .pp-chip.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 30%, var(--bg)); }
       @keyframes pp-stamp-in { 0% { transform: scale(2.2) rotate(-16deg); opacity: 0; } 60% { transform: scale(0.92) rotate(-8deg); opacity: 1; } 100% { transform: scale(1) rotate(-8deg); opacity: 1; } }
       .pp-stamp { animation: pp-stamp-in 0.42s cubic-bezier(.2,1.4,.4,1); }
@@ -3597,6 +3597,9 @@ function ToolsView() {
   const SECTIONS = [["today", "Today"], ["grades", "Grades"], ["exams", "Exams"]];
   return (
     <div>
+      <div className="pp-sub" style={{ fontSize: 12.5, marginBottom: 14 }}>
+        Made for students following the SABIS curriculum. This is an independent student project and is not affiliated with, endorsed by or sponsored by SABIS. SABIS is a trademark of its owner.
+      </div>
       <div className="pp-seg" role="tablist" aria-label="Tracker sections" style={{ marginBottom: 20 }}>
         {SECTIONS.map(([id, label]) => <button key={id} role="tab" aria-selected={sub === id} onClick={() => setSub(id)}>{label}</button>)}
       </div>
