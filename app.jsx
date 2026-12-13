@@ -2057,7 +2057,7 @@ function FileViewer({ file, onClose, onDownload }) {
                 <span style={{ flex: 1, minWidth: 180 }}>If the preview stays blank, use Download or open it in a new tab.</span>
                 {state.url && <a className="pp-btn pp-btn-ghost" href={state.url} target="_blank" rel="noopener noreferrer" style={{ padding: "5px 10px", fontSize: 12, textDecoration: "none" }}>Open in new tab</a>}
               </div>
-              <iframe title={file.fileName} src={state.url} style={{ flex: 1, width: "100%", minHeight: "65dvh", border: "1px solid var(--border)", borderRadius: 8, background: "#fff" }} />
+              <ScrollFrame title={file.fileName} src={state.url} height="72dvh" framed />
             </div>
           ) : kind === "text" && state.text != null ? (
             <pre style={{ margin: 0, padding: 14, fontSize: 13.5, lineHeight: 1.55, whiteSpace: "pre-wrap", wordBreak: "break-word", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 8, fontFamily: "monospace" }}>{state.text}</pre>
@@ -2360,6 +2360,17 @@ function openHalfScreen(url, side) {
   return !!win;
 }
 
+// iPad/iPhone Safari draws a PDF iframe at its full length instead of scrolling inside it (you only see page 1),
+// so this wrapper does the scrolling.
+function ScrollFrame({ src, title, height, framed }) {
+  const size = height ? { height } : { flex: 1, minHeight: 0 };
+  return (
+    <div style={{ ...size, width: "100%", overflow: "auto", WebkitOverflowScrolling: "touch", background: "#fff", ...(framed ? { border: "1px solid var(--border)", borderRadius: 8 } : null) }}>
+      <iframe title={title} src={src} style={{ display: "block", width: "100%", height: "100%", border: 0, background: "#fff" }} />
+    </div>
+  );
+}
+
 function EmbedPane({ item, items, onPick, label }) {
   const [alt, setAlt] = useState(false);
   useEffect(() => { setAlt(false); }, [item && item.url]);
@@ -2377,7 +2388,7 @@ function EmbedPane({ item, items, onPick, label }) {
         {item && <a className="pp-btn pp-btn-ghost" href={item.url} target="_blank" rel="noopener noreferrer" style={{ padding: "4px 10px", fontSize: 12, textDecoration: "none", flexShrink: 0 }}>New tab</a>}
       </div>
       {item && <div style={{ fontSize: 11.5, color: "var(--muted)", padding: "4px 12px", borderBottom: "1px solid var(--border)" }}>Large PDFs can take a few seconds. If this side stays blank, press “Blank? Try other viewer”, or use New tab.</div>}
-      {item ? <iframe key={src} title={item.label} src={src} style={{ flex: 1, width: "100%", minHeight: 0, border: 0, background: "#fff" }} />
+      {item ? <ScrollFrame key={src} title={item.label} src={src} />
         : <div style={{ padding: 16, fontSize: 13, color: "var(--muted)" }}>Pick a page to show on this side.</div>}
     </div>
   );
