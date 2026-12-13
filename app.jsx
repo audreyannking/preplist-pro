@@ -634,6 +634,12 @@ function GlobalStyle() {
       .pp-strip { display: grid; gap: 14px; margin-bottom: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .pp-strip > :nth-child(3) { grid-column: 1 / -1; }
       @media (min-width: 700px) { .pp-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pp-strip > :nth-child(3) { grid-column: auto; order: 2; } .pp-strip > :nth-child(2) { order: 3; } }
+      .pp-flame { transform-origin: 50% 92%; animation: ppFlicker 1.7s ease-in-out infinite; filter: drop-shadow(0 4px 12px rgba(255,110,20,0.6)); }
+      @keyframes ppFlicker { 0%, 100% { transform: scale(1) rotate(-1.5deg); } 25% { transform: scale(1.06, 1.12) rotate(1.5deg); } 50% { transform: scale(0.97, 1.03) rotate(-1deg); } 75% { transform: scale(1.05, 1.08) rotate(2deg); } }
+      @media (prefers-reduced-motion: reduce) { .pp-flame { animation: none; } }
+      .pp-streak { appearance: none; -webkit-appearance: none; text-align: left; font: inherit; color: inherit; cursor: pointer; width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 16px; padding: 18px 20px; margin-bottom: 20px; }
+      .pp-streak.hot { background: linear-gradient(120deg, rgba(255,138,36,0.18), rgba(255,69,58,0.08)); border-color: rgba(255,138,36,0.45); }
+      .pp-streak:hover { transform: translateY(-1px); }
       .pp-home-grid { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
       @media (min-width: 760px) { .pp-home-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } }
       .pp-tile { appearance: none; -webkit-appearance: none; text-align: left; font: inherit; color: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 10px; padding: 18px; min-height: 132px; width: 100%; }
@@ -4374,6 +4380,60 @@ const HOME_ADMIN_TILES = [
   { id: "visitors", label: "Visitors", sub: "Who is using the site", icon: Users }
 ];
 
+function Flame({ size = 56, on = true }) {
+  return (
+    <svg className={on ? "pp-flame" : ""} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={on ? undefined : { opacity: 0.45 }}>
+      <defs>
+        <linearGradient id="ppFlameOuter" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0" stopColor="#FF3B2F" /><stop offset="0.55" stopColor="#FF8A1F" /><stop offset="1" stopColor="#FFC83D" />
+        </linearGradient>
+        <linearGradient id="ppFlameInner" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0" stopColor="#FF9A1F" /><stop offset="1" stopColor="#FFF2A8" />
+        </linearGradient>
+      </defs>
+      <path d="M12 1.5c.3 3.2 1.4 4.6 3 6.4 1.9 2.1 3.9 4.2 3.9 7.6a6.9 6.9 0 0 1-13.8 0c0-2.4 1-4.2 2.4-5.6.3 1.3.9 2.2 1.8 2.8C9 9 10.2 4.6 12 1.5z" fill={on ? "url(#ppFlameOuter)" : "none"} stroke={on ? "none" : "currentColor"} strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M12 12.2c.2 1.5 1.1 2.1 1.9 3.1.7.9 1.2 1.7 1.2 2.7a3.1 3.1 0 0 1-6.2 0c0-1.2.6-2.1 1.3-2.9.3.6.6.9 1 1.1.1-1.3.4-2.6.8-4z" fill={on ? "url(#ppFlameInner)" : "none"} stroke={on ? "none" : "currentColor"} strokeWidth="1.2" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function HomeStreak({ onOpen }) {
+  const [days, setDays] = useState(() => readLocal("preplist:studyDays", []));
+  useEffect(() => {
+    const h = () => setDays(readLocal("preplist:studyDays", []));
+    window.addEventListener("pp-studied", h);
+    return () => window.removeEventListener("pp-studied", h);
+  }, []);
+  const set = new Set(days);
+  const streak = computeStreak(days);
+  const today = dayKey(new Date());
+  const doneToday = set.has(today);
+  const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return { k: dayKey(d), l: "SMTWTFS"[d.getDay()], on: set.has(dayKey(d)) }; });
+  const msg = streak === 0 ? "Open a note, video or file to start your streak."
+    : doneToday ? (streak >= 7 ? "You're on fire. Keep going!" : "Nice work. You studied today.")
+    : "Study today to keep your streak alive!";
+  return (
+    <button className={`pp-card pp-streak ${streak > 0 ? "hot" : ""}`} onClick={onOpen} aria-label={`Study streak: ${streak} day${streak === 1 ? "" : "s"}. Open the tracker`}>
+      <Flame size={58} on={streak > 0} />
+      <span style={{ flex: "1 1 150px", minWidth: 0 }}>
+        <span className="pp-eyebrow" style={{ display: "block" }}>Study streak</span>
+        <span style={{ display: "block", fontSize: 30, fontWeight: 800, lineHeight: 1.1, letterSpacing: "-0.03em", margin: "2px 0" }}>
+          {streak} <span style={{ fontSize: 16, fontWeight: 700, color: "var(--muted)", letterSpacing: 0 }}>day{streak === 1 ? "" : "s"}</span>
+        </span>
+        <span className="pp-sub" style={{ display: "block", fontSize: 13 }}>{msg}</span>
+      </span>
+      <span style={{ display: "flex", gap: 5, flexShrink: 0, marginLeft: "auto" }} aria-hidden="true">
+        {week.map((w) => (
+          <span key={w.k} style={{ textAlign: "center" }}>
+            <span style={{ display: "block", width: 20, height: 28, borderRadius: 7, background: w.on ? "linear-gradient(180deg, #FFB43D, #FF5A2F)" : "color-mix(in srgb, var(--text) 8%, transparent)" }} />
+            <span className="pp-sub" style={{ display: "block", fontSize: 10, marginTop: 3 }}>{w.l}</span>
+          </span>
+        ))}
+      </span>
+    </button>
+  );
+}
+
 function HomeView({ isAdmin, onGo }) {
   const tiles = isAdmin ? [...HOME_TILES, ...HOME_ADMIN_TILES] : HOME_TILES;
   return (
@@ -4383,6 +4443,7 @@ function HomeView({ isAdmin, onGo }) {
         <div className="pp-serif" style={{ fontSize: 30, fontWeight: 700, lineHeight: 1.15 }}>What do you want to study today?</div>
         <div className="pp-sub" style={{ marginTop: 8, fontSize: 14 }}>Free study resources for grades 7 to 12. Pick a section to start.</div>
       </div>
+      <HomeStreak onOpen={() => onGo("tools")} />
       <div className="pp-home-grid">
         {tiles.map((t) => (
           <button key={t.id} className="pp-card pp-tile" onClick={() => onGo(t.id)}>
@@ -4427,7 +4488,7 @@ function MainApp({ user, onChangeGrade, onSwitchRole, theme, setTheme }) {
   const [surveySuggestions, surveySuggestionsReady] = useCollection("suggestions", { orderBy: "createdAt" }, wanted.has("suggestions"));
 
   // Each tab gets a browser history entry, so the phone's Back gesture returns to the previous tab instead of leaving the site.
-  const [tab, setTabRaw] = useState(() => (window.history.state && window.history.state.ppTab) || "home");
+  const [tab, setTabRaw] = useState("home");
   const tabRef = useRef(tab);
   const setTab = useCallback((t) => {
     if (t === tabRef.current) return;
