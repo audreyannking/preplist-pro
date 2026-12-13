@@ -5257,6 +5257,59 @@ function GmPerson({ skin, shirt, hair, mood, doctor, lab }) {
   );
 }
 
+const GAME_TOPICS = {
+  igcse: [["Infectious diseases", ["cholera", "malaria", "hiv", "tb"]], ["Nutrition and deficiency", ["scurvy", "rickets", "kwashiorkor", "anaemia"]], ["Smoking and lung disease", ["emphysema", "bronchitis", "lungcancer"]], ["Heart disease and diabetes", ["chd", "diabetes1", "diabetes2"]], ["Inherited conditions", ["sickle", "cf"]]],
+  alevel: [["Infectious diseases", ["cholera", "malaria", "tb", "hiv", "measles", "vcjd"]], ["Heart, lungs and cancer", ["chd", "emphysema", "lungcancer"]], ["Diabetes", ["diabetes1", "diabetes2"]], ["Genetics and inheritance", ["sickle", "cf", "huntington", "haemophilia", "down"]]],
+  ap: [["Single-gene disorders", ["sickle", "cf", "huntington", "taysachs", "hemophilia", "colorblind", "pku"]], ["Chromosome disorders", ["down", "turner", "klinefelter"]], ["Cell signalling and metabolism", ["diabetes1", "diabetes2", "cholera"]], ["Viruses and cancer", ["hiv", "influenza", "cancer"]]]
+};
+function gmTopicList(course) {
+  if (course.kind === "lab") {
+    const out = [];
+    course.items.forEach((x) => { let t = out.find((o) => o[0] === x.g); if (!t) { t = [x.g, []]; out.push(t); } t[1].push(x.id); });
+    return out;
+  }
+  return GAME_TOPICS[course.id] || [];
+}
+function gmScoped(course, selected, list) {
+  if (!selected.length) return list;
+  const ids = new Set(gmTopicList(course).filter(([n]) => selected.includes(n)).flatMap(([, v]) => v));
+  const out = list.filter((x) => ids.has(x.id));
+  return out.length ? out : list;
+}
+function gmReadTopics(courseId) { const v = readLocal(`preplist:gameTopics:${courseId}`, []); return Array.isArray(v) ? v : []; }
+function gmWriteTopics(courseId, v) { try { localStorage.setItem(`preplist:gameTopics:${courseId}`, JSON.stringify(v)); } catch { /* optional */ } }
+function GameTopics({ course, selected, onChange }) {
+  const topics = gmTopicList(course);
+  const toggle = (n) => { const next = selected.includes(n) ? selected.filter((x) => x !== n) : [...selected, n]; onChange(next.length >= topics.length ? [] : next); };
+  const count = selected.length ? topics.filter(([n]) => selected.includes(n)).reduce((a, [, v]) => a + v.length, 0) : topics.reduce((a, [, v]) => a + v.length, 0);
+  return (
+    <div style={{ marginBottom: 16 }}>
+      <div className="pp-eyebrow" style={{ marginBottom: 8 }}>What do you want to study?</div>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <button className={`pp-chip ${selected.length === 0 ? "selected" : ""}`} aria-pressed={selected.length === 0} onClick={() => onChange([])}>Everything</button>
+        {topics.map(([n, v]) => <button key={n} className={`pp-chip ${selected.includes(n) ? "selected" : ""}`} aria-pressed={selected.includes(n)} onClick={() => toggle(n)}>{n} ({v.length})</button>)}
+      </div>
+      <div className="pp-sub" style={{ fontSize: 12, marginTop: 6 }}>{selected.length ? `Only ${selected.join(", ")}: ${count} to practise.` : `Everything in ${course.label}: ${count} to practise.`}</div>
+    </div>
+  );
+}
+
+// Diseases whose causes, spread or treatments overlap, so one is never used as a wrong option for another.
+const GM_TWINS = [["diabetes1", "diabetes2"], ["emphysema", "bronchitis", "lungcancer"], ["hemophilia", "haemophilia", "colorblind"], ["sickle", "cf", "taysachs", "pku", "huntington"]];
+function gmBuildExam(d, pool) {
+  const kinds = [["cause", `Doctor, I have been told I have ${d.name}. What causes it?`], ["treat", `Doctor, how can ${d.name} be treated, controlled or prevented?`]];
+  if (["bacteria", "virus", "protist", "prion"].includes(d.cat)) kinds.push(["spread", `Doctor, how did I get ${d.name}, or how is it passed on?`]);
+  const [field, prompt] = gmPick(kinds);
+  const nrm = (x) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const nc = nrm(d[field]);
+  const twins = GM_TWINS.find((g) => g.includes(d.id)) || [];
+  const okOther = (o) => { if (o.id === d.id || twins.includes(o.id)) return false; const t = nrm(o[field]); return t !== nc && !t.includes(nc) && !nc.includes(t) && t.slice(0, 10) !== nc.slice(0, 10); };
+  const same = gmShuffle(pool.filter((o) => o.cat === d.cat && okOther(o))), rest = gmShuffle(pool.filter((o) => o.cat !== d.cat && okOther(o)));
+  const picked = [];
+  for (const o of [...same.slice(0, 2), ...rest, ...same.slice(2)]) { if (picked.length >= 3) break; if (picked.some((p) => nrm(p[field]) === nrm(o[field]))) continue; picked.push(o); }
+  return { prompt, options: gmShuffle([{ t: d[field], ok: true }, ...picked.map((o) => ({ t: o[field], ok: false }))]) };
+}
+
 function gmWeakKey(course) { return `preplist:gameWeak:${course}`; }
 function gmReadWeak(course) { const v = readLocal(gmWeakKey(course), []); return Array.isArray(v) ? v : []; }
 function gmWriteWeak(course, ids) { try { localStorage.setItem(gmWeakKey(course), JSON.stringify(ids)); } catch { /* optional */ } }
@@ -5282,6 +5335,7 @@ function GameModeView() {
   const [review, setReview] = useState([]);
   const [rightCount, setRightCount] = useState(0);
   const [weakTick, setWeakTick] = useState(0);
+  const [topics, setTopics] = useState([]);
   const [best, setBest] = useLocalState("preplist:gameBest", {});
   const timer = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -5292,20 +5346,21 @@ function GameModeView() {
 
   function begin(i, q, m) {
     const dis = q[i];
-    setIdx(i); setRound(gmBuildRound(m, dis, pool)); setResult(null); setNote(""); setText(""); setPicked([]);
+    setIdx(i); setRound(m === "exam" ? gmBuildExam(dis, pool) : gmBuildRound(m, dis, pool)); setResult(null); setNote(""); setText(""); setPicked([]);
     setLook({ skin: gmPick(GM_SKIN), shirt: gmPick(GM_SHIRT), hair: gmPick(GM_HAIR) });
     setPhase("walking");
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setPhase("ask"), reduced ? 300 : 2300);
   }
   function start(m, onlyWeak) {
-    const n = Math.min(GM_ROUNDS, pool.length);
+    const scoped = onlyWeak ? pool : gmScoped(course, topics, pool);
+    const n = Math.min(GM_ROUNDS, scoped.length);
     let q;
     if (onlyWeak) {
       const weak = gmShuffle(pool.filter((x) => weakIds.includes(x.id)));
       q = [...weak, ...gmShuffle(pool.filter((x) => !weakIds.includes(x.id)))].slice(0, Math.max(n, 1));
       q = q.slice(0, Math.max(Math.min(weak.length, n), Math.min(4, n)));
-    } else q = gmShuffle(pool).slice(0, n);
+    } else q = gmShuffle(scoped).slice(0, n);
     setMode(m); setQueue(q); setLives(3); setScore(0); setStreak(0); setReview([]); setRightCount(0); setScreen("play");
     begin(0, q, m);
   }
@@ -5327,6 +5382,12 @@ function GameModeView() {
     const ok = gmMatches(text, d);
     setNote(ok ? "" : gmNearMiss(text, d));
     finish(ok, 10 + Math.min(streak, 3) * 2 + 3, { typed: text.trim() });
+  }
+  function answerExam(i) {
+    if (phase !== "ask") return;
+    const o = round.options[i];
+    setPicked([o.t]);
+    finish(o.ok, 10 + Math.min(streak, 3) * 2);
   }
   function answerSymptoms() {
     if (phase !== "ask" || picked.length === 0) return;
@@ -5361,7 +5422,7 @@ function GameModeView() {
             <div className="pp-sub" style={{ margin: "2px 0 10px", fontSize: 13 }}>{sub}</div>
             <div className="pp-home-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>
               {list.map((c) => (
-                <button key={c.id} className="pp-card pp-tile" onClick={() => { setCourse(c); setScreen("menu"); }}>
+                <button key={c.id} className="pp-card pp-tile" onClick={() => { setCourse(c); setTopics(gmReadTopics(c.id)); setScreen("menu"); }}>
                   <span className="pp-tile-ic"><Sparkles size={20} /></span>
                   <span>
                     <span style={{ display: "block", fontSize: 16, fontWeight: 700 }}>{c.label}</span>
@@ -5381,7 +5442,7 @@ function GameModeView() {
   const mood = phase === "result" ? (result && result.ok ? "happy" : "sad") : phase === "walking" || phase === "leaving" ? "walk" : "sick";
   const patientClass = phase === "walking" ? "gm-in gm-walking" : phase === "leaving" ? "gm-out gm-walking" : phase === "result" ? (result && result.ok ? "gm-jump" : "gm-shake") : "gm-idle";
   const bubble = phase === "result" ? (result && result.ok ? (result.partial ? "Nearly! Thank you, doctor." : "Thank you, doctor! I feel better already.") : "Oh no... that doesn't sound right.")
-    : mode === "diagnose" ? `Doctor, I have ${round ? round.shown.join(", ").replace(/, ([^,]*)$/, " and $1") : ""}.` : d ? `Doctor, I think I have ${d.name}!` : "";
+    : mode === "exam" ? (round ? round.prompt : "") : mode === "diagnose" ? `Doctor, I have ${round ? round.shown.join(", ").replace(/, ([^,]*)$/, " and $1") : ""}.` : d ? `Doctor, I think I have ${d.name}!` : "";
 
   if (screen === "menu" || screen === "over") {
     const weakNames = pool.filter((x) => weakIds.includes(x.id));
@@ -5419,6 +5480,7 @@ function GameModeView() {
         <div className="pp-card pp-sec">
           <div className="pp-serif" style={{ fontSize: 24, fontWeight: 700 }}>Hospital Rush: {course.label}</div>
           <div className="pp-sub" style={{ margin: "4px 0 14px", fontSize: 13.5 }}>Patients walk into your hospital. Work out what is wrong with them. You have 3 lives and up to {Math.min(GM_ROUNDS, pool.length)} patients per shift.</div>
+          <GameTopics course={course} selected={topics} onChange={(v) => { setTopics(v); gmWriteTopics(course.id, v); }} />
           <div className="pp-two">
             <button className="pp-card pp-deck" style={{ padding: 16 }} onClick={() => start("diagnose")}>
               <div style={{ fontWeight: 700, fontSize: 15.5 }}>Diagnose the patient</div>
@@ -5427,6 +5489,10 @@ function GameModeView() {
             <button className="pp-card pp-deck" style={{ padding: 16 }} onClick={() => start("symptoms")}>
               <div style={{ fontWeight: 700, fontSize: 15.5 }}>Name the symptoms</div>
               <div className="pp-sub" style={{ fontSize: 12.5, marginTop: 4 }}>The patient names a disease. Choose the symptoms that go with it.</div>
+            </button>
+            <button className="pp-card pp-deck" style={{ padding: 16 }} onClick={() => start("exam")}>
+              <div style={{ fontWeight: 700, fontSize: 15.5 }}>Exam questions</div>
+              <div className="pp-sub" style={{ fontSize: 12.5, marginTop: 4 }}>The patient asks about the cause, how it spreads or how it is treated.</div>
             </button>
           </div>
           {weakNames.length > 0 && (
@@ -5496,6 +5562,14 @@ function GameModeView() {
             <button className="pp-btn pp-btn-ghost" style={{ padding: "5px 11px", fontSize: 12.5, marginTop: 10 }} onClick={() => setTyping((t) => !t)}>{typing ? "Show choices instead" : "Type the answer instead (+3 bonus, exact name only)"}</button>
           </div>
         )}
+        {phase === "ask" && mode === "exam" && round && (
+          <div>
+            <div className="pp-eyebrow" style={{ marginBottom: 8 }}>Choose the correct answer</div>
+            <div style={{ display: "grid", gap: 8 }}>
+              {round.options.map((o, i) => <button key={i} className="pp-btn pp-btn-ghost" style={{ padding: "11px 14px", textAlign: "left", fontSize: 14, fontWeight: 600, lineHeight: 1.4 }} onClick={() => answerExam(i)}>{o.t}</button>)}
+            </div>
+          </div>
+        )}
         {phase === "ask" && mode === "symptoms" && round && (
           <div>
             <div className="pp-eyebrow" style={{ marginBottom: 8 }}>Which symptoms does {d.name} cause? Choose all that apply.</div>
@@ -5509,7 +5583,7 @@ function GameModeView() {
           <div>
             <div style={{ fontSize: 17, fontWeight: 700, color: result.ok ? "#2E9E5B" : "#C8454A" }}>{result.ok ? (result.partial ? "Almost! One slip." : "Correct!") : mode === "diagnose" ? `Not quite. It was ${d.name}.` : "Not quite."}</div>
             {note && <div className="pp-sub" style={{ fontSize: 13, margin: "4px 0 0" }}>{note}</div>}
-            {mode === "symptoms" && <div style={{ margin: "8px 0", display: "flex", gap: 6, flexWrap: "wrap" }}>
+            {(mode === "symptoms" || mode === "exam") && <div style={{ margin: "8px 0", display: "flex", gap: 6, flexWrap: "wrap" }}>
               {round.options.map((o) => <span key={o.t} style={{ padding: "5px 10px", borderRadius: 999, fontSize: 12.5, fontWeight: 600, background: o.ok ? "#DDF3E4" : "color-mix(in srgb, var(--text) 7%, transparent)", color: o.ok ? "#1F6B3C" : "var(--muted)", border: picked.includes(o.t) && !o.ok ? "1.5px solid #C8454A" : "1.5px solid transparent", textDecoration: picked.includes(o.t) && !o.ok ? "line-through" : "none" }}>{o.ok ? "✓ " : ""}{o.t}</span>)}
             </div>}
             <div style={{ fontSize: 13.5, lineHeight: 1.55, margin: "8px 0 12px" }}>
@@ -5529,7 +5603,7 @@ function GameModeView() {
 }
 
 function chemBuildRound(mode, it, pool) {
-  const field = mode === "test" ? "method" : "result";
+  const field = mode === "test" ? "method" : mode === "result" ? "result" : "why";
   const correct = it[field];
   const nrm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
   const nc = nrm(correct);
@@ -5550,7 +5624,7 @@ function chemBuildRound(mode, it, pool) {
     picked.push(o);
   }
   return {
-    prompt: mode === "test" ? it.goal : it.act,
+    prompt: mode === "test" ? it.goal : mode === "result" ? it.act : `${it.act} Why does this happen?`,
     options: gmShuffle([{ t: correct, ok: true }, ...picked.map((o) => ({ t: o[field], ok: false }))])
   };
 }
@@ -5623,13 +5697,14 @@ function LabGameView({ course, onBack }) {
   const [review, setReview] = useState([]);
   const [rightCount, setRightCount] = useState(0);
   const [weakTick, setWeakTick] = useState(0);
+  const [topics, setTopics] = useState(() => gmReadTopics(course.id));
   const [best, setBest] = useLocalState("preplist:gameBest", {});
   const timer = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
   const it = queue[idx];
   const weakIds = useMemo(() => gmReadWeak(course.id), [course.id, weakTick, screen]);
   const bestHere = (best && best[course.id]) || 0;
-  const eligible = (m) => pool.filter((x) => (m === "test" ? x.method : x.result));
+  const eligible = (m) => pool.filter((x) => (m === "test" ? x.method : m === "result" ? x.result : x.act && x.why));
 
   function begin(i, q, m) {
     setIdx(i); setRound(chemBuildRound(m, q[i], pool)); setResult(null); setChosen(-1);
@@ -5639,7 +5714,8 @@ function LabGameView({ course, onBack }) {
     timer.current = setTimeout(() => setPhase("ask"), reduced ? 300 : 2000);
   }
   function start(m, onlyWeak) {
-    const list = eligible(m);
+    const all = eligible(m);
+    const list = onlyWeak ? all : gmScoped(course, topics, all);
     const n = Math.min(GM_ROUNDS, list.length);
     let q;
     if (onlyWeak) {
@@ -5659,7 +5735,7 @@ function LabGameView({ course, onBack }) {
     const ok = round.options[i].ok;
     setChosen(i);
     if (ok) { setScore((s) => s + 10 + Math.min(streak, 3) * 2); setStreak((s) => s + 1); setRightCount((c) => c + 1); }
-    else { setLives((l) => l - 1); setStreak(0); setReview((r) => [...r, { it, mode, picked: round.options[i].t }]); }
+    else { setLives((l) => l - 1); setStreak(0); setReview((r) => [...r, { it, mode, picked: round.options[i].t, prompt: round.prompt, correct: round.options.find((o) => o.ok).t }]); }
     markWeak(it.id, !ok);
     setResult({ ok, points: ok ? 10 + Math.min(streak, 3) * 2 : 0 });
     setPhase("result");
@@ -5694,9 +5770,9 @@ function LabGameView({ course, onBack }) {
                   <div className="pp-eyebrow" style={{ marginBottom: 8 }}>What to revise ({review.length})</div>
                   {review.map((r, i) => (
                     <div key={`${r.it.id}-${i}`} style={{ padding: "12px 0", borderTop: i ? "1px solid var(--border)" : "none" }}>
-                      <div style={{ fontWeight: 700, fontSize: 14.5 }}>{r.mode === "test" ? r.it.goal : r.it.act}</div>
+                      <div style={{ fontWeight: 700, fontSize: 14.5 }}>{r.prompt}</div>
                       <div style={{ fontSize: 13, marginTop: 4 }}><b>You chose:</b> {r.picked}</div>
-                      <div style={{ fontSize: 13, marginTop: 3 }}><b>{r.mode === "test" ? "Correct test:" : "Correct result:"}</b> {r.mode === "test" ? r.it.method : r.it.result}</div>
+                      <div style={{ fontSize: 13, marginTop: 3 }}><b>{r.mode === "test" ? "Correct test:" : r.mode === "result" ? "Correct result:" : "Correct explanation:"}</b> {r.correct}</div>
                       <div style={{ fontSize: 13, marginTop: 3 }}><b>Why:</b> {r.it.why}</div>
                     </div>
                   ))}
@@ -5708,6 +5784,7 @@ function LabGameView({ course, onBack }) {
         <div className="pp-card pp-sec">
           <div className="pp-serif" style={{ fontSize: 24, fontWeight: 700 }}>Lab Rush: {course.label}</div>
           <div className="pp-sub" style={{ margin: "4px 0 14px", fontSize: 13.5 }}>You are the lab assistant. A scientist walks in with an experiment or a question. Get it right and the experiment goes off with a bang. You have 3 lives and up to {Math.min(GM_ROUNDS, pool.length)} experiments per shift.</div>
+          <GameTopics course={course} selected={topics} onChange={(v) => { setTopics(v); gmWriteTopics(course.id, v); }} />
           <div className="pp-two">
             <button className="pp-card pp-deck" style={{ padding: 16 }} onClick={() => start("test")}>
               <div style={{ fontWeight: 700, fontSize: 15.5 }}>Choose the test</div>
@@ -5716,6 +5793,10 @@ function LabGameView({ course, onBack }) {
             <button className="pp-card pp-deck" style={{ padding: 16 }} onClick={() => start("result")}>
               <div style={{ fontWeight: 700, fontSize: 15.5 }}>Predict the result</div>
               <div className="pp-sub" style={{ fontSize: 12.5, marginTop: 4 }}>The scientist does an experiment. Say what they will see.</div>
+            </button>
+            <button className="pp-card pp-deck" style={{ padding: 16 }} onClick={() => start("why")}>
+              <div style={{ fontWeight: 700, fontSize: 15.5 }}>Explain why</div>
+              <div className="pp-sub" style={{ fontSize: 12.5, marginTop: 4 }}>The scientist sees something happen. Pick the correct explanation.</div>
             </button>
           </div>
           {weakItems.length > 0 && (
@@ -5737,7 +5818,7 @@ function LabGameView({ course, onBack }) {
 
   const mood = phase === "result" ? (result && result.ok ? "happy" : "sad") : phase === "walking" || phase === "leaving" ? "walk" : "ask";
   const patientClass = phase === "walking" ? "gm-in gm-walking" : phase === "leaving" ? "gm-out gm-walking" : phase === "result" ? (result && result.ok ? "gm-jump" : "gm-shake") : "gm-idle";
-  const bubble = phase === "result" ? (result && result.ok ? "Brilliant! Stand back..." : "Oh no, that's not right...") : round ? (mode === "test" ? `I want to do this: ${round.prompt}` : `${round.prompt} What will I see?`) : "";
+  const bubble = phase === "result" ? (result && result.ok ? "Brilliant! Stand back..." : "Oh no, that's not right...") : round ? (mode === "test" ? `I want to do this: ${round.prompt}` : mode === "result" ? `${round.prompt} What will I see?` : round.prompt) : "";
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 10, flexWrap: "wrap" }}>
@@ -5757,7 +5838,7 @@ function LabGameView({ course, onBack }) {
         {(phase === "walking" || phase === "leaving") && <div className="pp-sub">{phase === "walking" ? "A scientist is walking in…" : "Next experiment…"}</div>}
         {phase === "ask" && round && (
           <div>
-            <div className="pp-eyebrow" style={{ marginBottom: 8 }}>{mode === "test" ? "Which test or method should they use?" : "What will they see?"}</div>
+            <div className="pp-eyebrow" style={{ marginBottom: 8 }}>{mode === "test" ? "Which test or method should they use?" : mode === "result" ? "What will they see?" : "Which explanation is correct?"}</div>
             <div style={{ display: "grid", gap: 8 }}>
               {round.options.map((o, i) => <button key={i} className="pp-btn pp-btn-ghost" style={{ padding: "11px 14px", textAlign: "left", fontSize: 14, fontWeight: 600, lineHeight: 1.4 }} onClick={() => answer(i)}>{o.t}</button>)}
             </div>
