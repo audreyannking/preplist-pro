@@ -796,7 +796,17 @@ function PaperSubjectSelect({ value, onChange, includeAll, label, board, examTyp
     </select>
   );
 }
-function FilterBar({ query, setQuery, subject, setSubject, grade, setGrade, placeholder, extra, hideGrade, hideSubject }) {
+function YearFilter({ items, value, onChange }) {
+  const years = useMemo(() => Array.from(new Set((items || []).map((x) => x.academicYear).filter(Boolean))).sort().reverse(), [items]);
+  if (!years.length) return null;
+  return (
+    <select className="pp-select" aria-label="Academic year" style={{ padding: "9px 10px", fontSize: 14, width: 138 }} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">All years</option>
+      {years.map((y) => <option key={y} value={y}>{y}</option>)}
+    </select>
+  );
+}
+function FilterBar({ query, setQuery, subject, setSubject, grade, setGrade, placeholder, extra, hideGrade, hideSubject, year, setYear, yearItems }) {
   return (
     <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
       <div style={{ position: "relative", flex: 2, minWidth: 180 }}>
@@ -805,6 +815,7 @@ function FilterBar({ query, setQuery, subject, setSubject, grade, setGrade, plac
       </div>
       {!hideSubject && <div style={{ width: 168 }}><SubjectSelect value={subject} onChange={setSubject} includeAll /></div>}
       {!hideGrade && <div style={{ width: 150 }}><GradeSelect value={grade} onChange={setGrade} includeAll /></div>}
+      {setYear && <YearFilter items={yearItems} value={year || ""} onChange={setYear} />}
       {extra}
     </div>
   );
@@ -1339,6 +1350,7 @@ function NotesView({ notes, user, onAddNote, onDeleteNote, onEditNote, lastNoteI
   const [query, setQuery] = useState("");
   const [subject, setSubject] = useState("");
   const [grade, setGrade] = useState("");
+  const [year, setYear] = useState("");
   const [openId, setOpenId] = useState(null);
   const [editId, setEditId] = useState(null);
   const canUpload = hasElevatedAccess(user);
@@ -1347,15 +1359,16 @@ function NotesView({ notes, user, onAddNote, onDeleteNote, onEditNote, lastNoteI
     let list = notes;
     if (subject) list = list.filter((n) => n.subject === subject);
     if (grade) list = list.filter((n) => n.grade === grade);
+    if (year) list = list.filter((n) => n.academicYear === year);
     if (query.trim()) { const s = query.trim().toLowerCase(); list = list.filter((n) => n.title.toLowerCase().includes(s) || n.subject.toLowerCase().includes(s)); }
     return [...list].sort((a, b) => b.createdAt - a.createdAt);
-  }, [notes, query, subject, grade]);
+  }, [notes, query, subject, grade, year]);
 
   const lastNote = notes.find((n) => n.id === lastNoteId);
 
   return (
     <div>
-      <FilterBar hideSubject hideGrade={!!user.grade} query={query} setQuery={setQuery} subject={subject} setSubject={setSubject} grade={grade} setGrade={setGrade} placeholder="Search notes…"
+      <FilterBar hideSubject hideGrade={!!user.grade} query={query} setQuery={setQuery} subject={subject} setSubject={setSubject} grade={grade} setGrade={setGrade} year={year} setYear={setYear} yearItems={notes} placeholder="Search notes…"
         extra={canUpload && <button className="pp-btn pp-btn-primary" style={{ padding: "9px 14px", fontSize: 13.5, display: "flex", alignItems: "center", gap: 6 }} onClick={() => setShowForm(true)}><Plus size={15} /> Upload note</button>} />
       <SubjectChips items={notes} value={subject} onChange={setSubject} />
       {lastNote && (
@@ -1454,6 +1467,7 @@ function VideosView({ videos, user, onAddVideo, onDeleteVideo, onEditVideo, last
   const [query, setQuery] = useState("");
   const [subject, setSubject] = useState("");
   const [grade, setGrade] = useState("");
+  const [year, setYear] = useState("");
   const [editId, setEditId] = useState(null);
   const isAdmin = canLeadDepartment(user);
 
@@ -1461,15 +1475,16 @@ function VideosView({ videos, user, onAddVideo, onDeleteVideo, onEditVideo, last
     let list = videos;
     if (subject) list = list.filter((v) => v.subject === subject);
     if (grade) list = list.filter((v) => v.grade === grade);
+    if (year) list = list.filter((v) => v.academicYear === year);
     if (query.trim()) { const s = query.trim().toLowerCase(); list = list.filter((v) => v.title.toLowerCase().includes(s) || v.subject.toLowerCase().includes(s)); }
     return [...list].sort((a, b) => b.createdAt - a.createdAt);
-  }, [videos, query, subject, grade]);
+  }, [videos, query, subject, grade, year]);
 
   const lastVideo = videos.find((v) => v.id === lastVideoId);
 
   return (
     <div>
-      <FilterBar hideSubject hideGrade={!!user.grade} query={query} setQuery={setQuery} subject={subject} setSubject={setSubject} grade={grade} setGrade={setGrade} placeholder="Search videos…"
+      <FilterBar hideSubject hideGrade={!!user.grade} query={query} setQuery={setQuery} subject={subject} setSubject={setSubject} grade={grade} setGrade={setGrade} year={year} setYear={setYear} yearItems={videos} placeholder="Search videos…"
         extra={isAdmin && <button className="pp-btn pp-btn-primary" style={{ padding: "9px 14px", fontSize: 13.5, display: "flex", alignItems: "center", gap: 6 }} onClick={() => setShowForm(true)}><Plus size={15} /> Add video</button>} />
       <SubjectChips items={videos} value={subject} onChange={setSubject} />
       {lastVideo && (
@@ -1805,23 +1820,25 @@ function FilesView({ files, user, onAddFile, onDeleteFile, onEditFile, onDownloa
   const [openId, setOpenId] = useState(null);
   const [editId, setEditId] = useState(null);
   const canUpload = hasElevatedAccess(user);
+  const [year, setYear] = useState("");
 
   const filtered = useMemo(() => {
     let list = files;
     if (subject) list = list.filter((f) => f.subject === subject);
     if (grade) list = list.filter((f) => f.grade === grade);
+    if (year) list = list.filter((f) => f.academicYear === year);
     if (query.trim()) {
       const s = query.trim().toLowerCase();
       list = list.filter((f) => (f.title || "").toLowerCase().includes(s) || (f.fileName || "").toLowerCase().includes(s) || (f.subject || "").toLowerCase().includes(s));
     }
     return [...list].sort((a, b) => b.createdAt - a.createdAt);
-  }, [files, query, subject, grade]);
+  }, [files, query, subject, grade, year]);
 
   const lastFile = files.find((f) => f.id === lastFileId);
 
   return (
     <div>
-      <FilterBar hideSubject hideGrade={!!user.grade} query={query} setQuery={setQuery} subject={subject} setSubject={setSubject} grade={grade} setGrade={setGrade} placeholder="Search files…"
+      <FilterBar hideSubject hideGrade={!!user.grade} query={query} setQuery={setQuery} subject={subject} setSubject={setSubject} grade={grade} setGrade={setGrade} year={year} setYear={setYear} yearItems={files} placeholder="Search files…"
         extra={canUpload && <><button className="pp-btn pp-btn-primary" style={{ padding: "9px 14px", fontSize: 13.5, display: "flex", alignItems: "center", gap: 6 }} onClick={() => setShowForm(true)}><Plus size={15} /> Upload file</button><button className="pp-btn pp-btn-ghost" style={{ padding: "9px 14px", fontSize: 13.5, display: "flex", alignItems: "center", gap: 6 }} onClick={() => setShowBatch(true)}><Upload size={15} /> Upload several</button></>} />
       <SubjectChips items={files} value={subject} onChange={setSubject} />
       {lastFile && (
@@ -5929,7 +5946,72 @@ function HomeStreak({ onOpen }) {
   );
 }
 
-function HomeView({ isAdmin, onGo }) {
+const RECENT_KINDS = [["notes", "note", "notes", BookOpen, "Note"], ["videos", "video", "videos", VideoIcon, "Video"], ["libraryFiles", "file", "files", Folder, "File"]];
+function ago(ts) {
+  const m = Math.floor((Date.now() - ts) / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} hour${h === 1 ? "" : "s"} ago`;
+  const d = Math.floor(h / 24);
+  return d < 30 ? `${d} day${d === 1 ? "" : "s"} ago` : new Date(ts).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+// Shows the newest uploads for the signed-in grade. It reads only the latest few documents of each kind and keeps the
+// result for 10 minutes, so opening Home does not use many database reads.
+function HomeUpdates({ user, onJump }) {
+  const [items, setItems] = useState(null);
+  const [seen, setSeen] = useState(() => { const v = readLocal("preplist:notifSeen", 0); return typeof v === "number" && v > 0 ? v : Date.now() - 7 * 86400000; });
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    let dead = false;
+    const cached = (() => { try { const c = JSON.parse(sessionStorage.getItem("preplist:recentCache") || "null"); return c && Date.now() - c.t < 600000 ? c.items : null; } catch { return null; } })();
+    if (cached) { setItems(cached); return; }
+    if (!db) { setItems([]); return; }
+    Promise.all(RECENT_KINDS.map(([coll, kind]) => db.collection(coll).orderBy("createdAt", "desc").limit(15).get().then((snap) => snap.docs.map((d) => ({ kind, id: d.id, ...d.data() }))).catch(() => [])))
+      .then((lists) => {
+        const flat = lists.flat().filter((x) => x.createdAt && x.title).map((x) => ({ kind: x.kind, id: x.id, title: x.title, subject: x.subject || "", grade: x.grade || "", academicYear: x.academicYear || "", createdAt: x.createdAt }));
+        try { sessionStorage.setItem("preplist:recentCache", JSON.stringify({ t: Date.now(), items: flat })); } catch { /* optional */ }
+        if (!dead) setItems(flat);
+      });
+    return () => { dead = true; };
+  }, []);
+  const mine = useMemo(() => (items || []).filter((x) => !user.grade || !x.grade || x.grade === user.grade || x.grade === ALL_GRADES).filter((x) => Date.now() - x.createdAt < 30 * 86400000).sort((a, b) => b.createdAt - a.createdAt), [items, user.grade]);
+  const fresh = mine.filter((x) => x.createdAt > seen).length;
+  const shown = all ? mine.slice(0, 20) : mine.slice(0, 5);
+  function markRead() { const t = Date.now(); setSeen(t); try { localStorage.setItem("preplist:notifSeen", JSON.stringify(t)); } catch { /* optional */ } }
+  return (
+    <div className="pp-card pp-sec" style={{ marginBottom: 20 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <div className="pp-eyebrow">What's new{user.grade ? ` for ${gradeLabel(user.grade)}` : ""}</div>
+        {fresh > 0 && <span style={{ background: "var(--accent)", color: "var(--accent-fg)", borderRadius: 999, padding: "1px 9px", fontSize: 11.5, fontWeight: 700 }}>{fresh} new</span>}
+        {fresh > 0 && <button className="pp-btn pp-btn-ghost" style={{ marginLeft: "auto", padding: "4px 10px", fontSize: 12 }} onClick={markRead}>Mark all as read</button>}
+      </div>
+      {items === null ? <div className="pp-sub" style={{ marginTop: 10 }}>Checking for new uploads…</div> : mine.length === 0 ? (
+        <div className="pp-sub" style={{ marginTop: 10, fontSize: 13 }}>Nothing new in the last 30 days. New notes, videos and files for your grade will show up here.</div>
+      ) : (
+        <div style={{ marginTop: 8 }}>
+          {shown.map((x, i) => {
+            const [, , tab, Ic, label] = RECENT_KINDS.find((k) => k[1] === x.kind);
+            const isNew = x.createdAt > seen;
+            return (
+              <button key={`${x.kind}-${x.id}`} onClick={() => onJump(tab, `${x.kind}-${x.id}`)} style={{ appearance: "none", WebkitAppearance: "none", background: "none", border: 0, borderTop: i ? "1px solid var(--border)" : "none", color: "inherit", font: "inherit", textAlign: "left", cursor: "pointer", display: "flex", alignItems: "center", gap: 12, width: "100%", padding: "10px 0" }}>
+                <span className="pp-tile-ic" style={{ width: 34, height: 34, borderRadius: 10, flexShrink: 0 }}><Ic size={16} /></span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: "block", fontSize: 14, fontWeight: isNew ? 700 : 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{x.title}</span>
+                  <span className="pp-sub" style={{ display: "block", fontSize: 12 }}>{label}{x.subject ? ` · ${x.subject}` : ""}{!user.grade && x.grade ? ` · ${x.grade}` : ""} · {ago(x.createdAt)}</span>
+                </span>
+                {isNew && <span aria-label="New" style={{ width: 9, height: 9, borderRadius: 99, background: "var(--accent)", flexShrink: 0 }} />}
+              </button>
+            );
+          })}
+          {mine.length > 5 && <button className="pp-btn pp-btn-ghost" style={{ marginTop: 6, padding: "6px 12px", fontSize: 12.5 }} onClick={() => setAll((a) => !a)}>{all ? "Show less" : `Show more (${Math.min(mine.length, 20) - 5})`}</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function HomeView({ isAdmin, onGo, user, onJump }) {
   const tiles = isAdmin ? [...HOME_TILES, ...HOME_ADMIN_TILES] : HOME_TILES;
   return (
     <div>
@@ -5939,6 +6021,7 @@ function HomeView({ isAdmin, onGo }) {
         <div className="pp-sub" style={{ marginTop: 8, fontSize: 14 }}>Free study resources for grades 7 to 12. Pick a section to start.</div>
       </div>
       <HomeStreak onOpen={() => onGo("tools")} />
+      <HomeUpdates user={user} onJump={onJump} />
       <div className="pp-home-grid">
         {tiles.map((t) => (
           <button key={t.id} className="pp-card pp-tile" onClick={() => onGo(t.id)}>
@@ -6269,7 +6352,7 @@ function MainApp({ user, onChangeGrade, onSwitchRole, theme, setTheme }) {
         <main style={{ maxWidth: 1040, margin: "0 auto", padding: "26px 20px 90px" }}>
           {!dataReady ? <Loading label="Loading…" /> : (
             <>
-              {tab === "home" && <HomeView isAdmin={user.role === "admin"} onGo={setTab} />}
+              {tab === "home" && <HomeView isAdmin={user.role === "admin"} onGo={setTab} user={user} onJump={jumpTo} />}
               {tab === "notes" && <NotesView notes={notesShown} user={user} onAddNote={addNote} onDeleteNote={deleteNote} onEditNote={editNote} lastNoteId={lastNoteId} setLastNoteId={setLastNoteId} savedNoteIds={savedNoteIds} onToggleSavedNote={onToggleSavedNote} />}
               {tab === "videos" && <VideosView videos={videosShown} user={user} onAddVideo={addVideo} onDeleteVideo={deleteVideo} onEditVideo={(v, patch) => updateItem("videos", v.id, patch)} lastVideoId={lastVideoId} setLastVideoId={setLastVideoId} savedVideoIds={savedVideoIds} onToggleSavedVideo={onToggleSavedVideo} />}
               {tab === "files" && <FilesView files={filesShown} user={user} onAddFile={addLibraryFile} onDeleteFile={deleteLibraryFile} onEditFile={(f, patch) => updateItem("libraryFiles", f.id, patch)} onDownloadFile={downloadLibraryFile} lastFileId={lastFileId} setLastFileId={setLastFileId} savedFileIds={savedFileIds} onToggleSavedFile={onToggleSavedFile} />}
