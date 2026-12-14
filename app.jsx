@@ -676,6 +676,8 @@ function GlobalStyle() {
       @keyframes labSmoke { 0% { transform: translateY(0) scale(0.5); opacity: 0.8; } 100% { transform: translateY(-52px) scale(1.9); opacity: 0; } }
       @keyframes labBubble { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: 0.9; } 100% { transform: translateY(-26px); opacity: 0; } }
       @media (prefers-reduced-motion: reduce) { .lab-p, .lab-flash, .lab-smoke, .lab-bubble { animation: none !important; } .lab-p { opacity: 0; } }
+      .pp-cornell { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); }
+      @media (max-width: 560px) { .pp-cornell { grid-template-columns: minmax(0, 1fr); } }
       .pp-home-grid { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
       @media (min-width: 760px) { .pp-home-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } }
       .pp-tile { appearance: none; -webkit-appearance: none; text-align: left; font: inherit; color: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 10px; padding: 18px; min-height: 132px; width: 100%; }
@@ -2853,7 +2855,7 @@ const STUDY_TECHNIQUES = [
   { name: "Past paper practice", tag: "Strongly supported", color: "Math", time: "1 to 2 hours", go: ["papers", "Open past papers"],
     blurb: "Practice under exam conditions, then learn from the mark scheme. It is active recall plus learning how the exam asks questions.",
     steps: ["Time yourself and use only what the exam allows.", "Mark it with the mark scheme, line by line.", "Write down each mistake and why you made it.", "Redo the topics you lost marks on a few days later."], best: "Final months, every subject" },
-  { name: "Blurting", tag: "Recall", color: "Physics", time: "15 min", go: null,
+  { name: "Blurting", tag: "Recall", color: "Physics", time: "15 min", go: ["blurt", "Open the blurting tool"],
     blurb: "Write everything you remember about a topic on a blank page, then fill the gaps.",
     steps: ["Study a topic for 10 minutes, then close everything.", "Write all you remember on a blank page.", "Open your notes and add what you missed in a different color.", "Repeat the missing parts after a day."], best: "Biology, History, Geography, any content-heavy topic" },
   { name: "Feynman technique", tag: "Understanding", color: "Computer Science", time: "15 to 25 min", go: null,
@@ -2865,10 +2867,10 @@ const STUDY_TECHNIQUES = [
   { name: "Pomodoro", tag: "Focus", color: "Business", time: "25 + 5 min cycles", go: ["tools", "Open the timer"],
     blurb: "Short focused sprints with real breaks, so you stay sharp and don't burn out.",
     steps: ["Pick one task and set a 25-minute timer.", "Phone away, work on only that task.", "Take a 5-minute break and move around.", "After 4 rounds, take a 20 to 30 minute break."], best: "Starting when you don't feel like it" },
-  { name: "Cornell notes", tag: "Note-taking", color: "English", time: "While in class", go: null,
+  { name: "Cornell notes", tag: "Note-taking", color: "English", time: "While in class", go: ["cornell", "Open the Cornell template"],
     blurb: "Take notes in a layout that turns into study questions later.",
     steps: ["Divide the page: a narrow left column, a wide right column, a strip at the bottom.", "Write notes in the right column during class.", "Afterwards, write questions in the left column.", "Cover the right side and answer the questions. Write a summary at the bottom."], best: "Lessons and lectures" },
-  { name: "Mind maps", tag: "Connections", color: "History", time: "15 to 20 min", go: null,
+  { name: "Mind maps", tag: "Connections", color: "History", time: "15 to 20 min", go: ["mindmap", "Open the mind map maker"],
     blurb: "Draw a topic as a web to see how ideas connect. Best done from memory, then checked.",
     steps: ["Write the topic in the middle.", "Draw branches for the main ideas from memory.", "Add details and examples to each branch.", "Check your notes and add what's missing."], best: "Essay subjects and big-picture revision" },
   { name: "SQ3R", tag: "Reading", color: "Islamic", time: "30 to 45 min", go: null,
@@ -2879,7 +2881,7 @@ const STUDY_TECHNIQUES = [
     steps: ["Take a process or idea in your notes.", "Draw a quick diagram, flowchart or sketch of it.", "Label it in your own words.", "Next time, redraw it from memory."], best: "Processes, cycles, systems, timelines" }
 ];
 
-function TechniquesView({ onGo, onSwitchToCards }) {
+function TechniquesView({ onGo, onSwitchToCards, onSwitchSub }) {
   const [open, setOpen] = useState(null);
   return (
     <div>
@@ -2913,7 +2915,7 @@ function TechniquesView({ onGo, onSwitchToCards }) {
               )}
               <div style={{ display: "flex", gap: 8, marginTop: "auto", paddingTop: 4, flexWrap: "wrap" }}>
                 <button className="pp-btn pp-btn-ghost" style={{ padding: "7px 13px", fontSize: 12.5 }} onClick={() => setOpen(on ? null : t.name)}>{on ? "Hide steps" : "How to do it"}</button>
-                {t.go && <button className="pp-btn pp-btn-primary" style={{ padding: "7px 13px", fontSize: 12.5 }} onClick={() => (t.go[0] === "flashcards" ? onSwitchToCards() : onGo(t.go[0]))}>{t.go[1]}</button>}
+                {t.go && <button className="pp-btn pp-btn-primary" style={{ padding: "7px 13px", fontSize: 12.5 }} onClick={() => (t.go[0] === "flashcards" ? onSwitchToCards() : ["blurt", "cornell", "mindmap"].includes(t.go[0]) ? onSwitchSub(t.go[0]) : onGo(t.go[0]))}>{t.go[1]}</button>}
               </div>
             </div>
           );
@@ -2923,16 +2925,504 @@ function TechniquesView({ onGo, onSwitchToCards }) {
   );
 }
 
+/* ---------------------------------------------------------------------- */
+/* Study Hub tools: blurting, Cornell notes, mind maps                      */
+/* ---------------------------------------------------------------------- */
+
+const BLURT_STOP = new Set("the and for are was were that this with from have has had not but you your they them their its can will would could should about into also than then there these those which what when where while been being such each other more most some any all one two use used using make made very just like over only same both because".split(" "));
+const blurtTokens = (t) => t.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean);
+const blurtIsKey = (w) => (w.length >= 4 && !BLURT_STOP.has(w)) || /\d/.test(w);
+const blurtKey = (w) => (/\d/.test(w) ? w : w.slice(0, 5));
+function blurtSplit(text) {
+  const out = [];
+  text.split(/\n+/).forEach((line) => {
+    const clean = line.replace(/^[\s\-•*·]+/, "").replace(/^\d+[.)]\s+/, "").trim();
+    if (!clean) return;
+    const parts = clean.length > 220 ? (clean.match(/[^.!?]+[.!?]*/g) || [clean]) : [clean];
+    parts.forEach((p) => { const s = p.trim(); if (s.split(/\s+/).length >= 3 && blurtTokens(s).some(blurtIsKey)) out.push(s); });
+  });
+  return out.slice(0, 60);
+}
+function blurtCover(point, blurt) {
+  const have = new Set(blurtTokens(blurt).filter(blurtIsKey).map(blurtKey));
+  const keys = Array.from(new Set(blurtTokens(point).filter(blurtIsKey).map(blurtKey)));
+  if (!keys.length) return 0;
+  return keys.filter((k) => have.has(k)).length / keys.length;
+}
+function blurtCloze(point) {
+  const words = point.match(/[A-Za-z0-9]+/g) || [];
+  const keys = Array.from(new Set(words.filter(blurtIsKey))).sort((a, b) => b.length - a.length);
+  const hide = new Set(keys.slice(0, Math.max(1, Math.ceil(keys.length * 0.6))).map((w) => w.toLowerCase()));
+  return point.replace(/[A-Za-z0-9]+/g, (w) => (hide.has(w.toLowerCase()) ? "_".repeat(Math.min(Math.max(w.length, 4), 9)) : w));
+}
+const BLURT_TONE = { g: ["#DDF3E4", "#2E9E5B", "Got it"], y: ["#FCEFC7", "#C28A12", "Partly"], r: ["#F8DADA", "#C8454A", "Missed"], u: ["color-mix(in srgb, var(--text) 6%, transparent)", "var(--muted)", "Tap to rate"] };
+const BLURT_NEXT = { u: "g", g: "y", y: "r", r: "g" };
+
+function BlurtView({ notify }) {
+  const [phase, setPhase] = useState("setup");
+  const [topic, setTopic] = useState("");
+  const [source, setSource] = useState("");
+  const [mins, setMins] = useLocalState("preplist:blurtMins", 5);
+  const [text, setText] = useState("");
+  const [points, setPoints] = useState([]);
+  const [forgot, setForgot] = useState("");
+  const [round, setRound] = useState(1);
+  const [queue, setQueue] = useState([]);
+  const [qi, setQi] = useState(0);
+  const [shown, setShown] = useState(false);
+  const [left, setLeft] = useState(0);
+  const [first, setFirst] = useState(0);
+  const [history, setHistory] = useLocalState("preplist:blurtHistory", []);
+  const [gapIds, setGapIds] = useState([]);
+  const t0 = useRef(0);
+  const endRef = useRef(0);
+  const textRef = useRef("");
+  useEffect(() => { textRef.current = text; }, [text]);
+  const hasSource = source.trim().length > 0;
+
+  useEffect(() => {
+    if (phase !== "blurt" || !mins) return;
+    const t = setInterval(() => {
+      const l = Math.round((endRef.current - Date.now()) / 1000);
+      setLeft(Math.max(0, l));
+      if (l <= 0) { clearInterval(t); toCheck(); }
+    }, 500);
+    return () => clearInterval(t);
+  }, [phase, mins]);
+
+  function begin() {
+    if (!topic.trim()) return;
+    t0.current = Date.now(); endRef.current = Date.now() + mins * 60000; setLeft(mins * 60);
+    setText(""); setPoints([]); setRound(1); setPhase("blurt");
+  }
+  function toCheck() {
+    setPhase("check");
+    setPoints(() => {
+      if (hasSource) return blurtSplit(source).map((p) => { const c = blurtCover(p, textRef.current); return { id: uid(), t: p, s: c >= 0.6 ? "g" : c >= 0.3 ? "y" : "r" }; });
+      return blurtSplit(textRef.current).map((p) => ({ id: uid(), t: p, s: "u" }));
+    });
+  }
+  const cycle = (id) => setPoints((ps) => ps.map((p) => (p.id === id ? { ...p, s: BLURT_NEXT[p.s] } : p)));
+  function addForgot() { const t = forgot.trim(); if (!t) return; setPoints((ps) => [...ps, { id: uid(), t, s: "r" }]); setForgot(""); }
+  const rated = points.filter((p) => p.s !== "u");
+  const greens = points.filter((p) => p.s === "g").length;
+  const yellows = points.filter((p) => p.s === "y").length;
+  const pct = points.length ? Math.round(((greens + yellows * 0.5) / points.length) * 100) : 0;
+  const gaps = points.filter((p) => p.s !== "g");
+
+  function startFix() {
+    const unrated = points.some((p) => p.s === "u");
+    if (unrated) setPoints((ps) => ps.map((p) => (p.s === "u" ? { ...p, s: "g" } : p)));
+    const q = (unrated ? points.map((p) => (p.s === "u" ? { ...p, s: "g" } : p)) : points).filter((p) => p.s !== "g");
+    setFirst(pct); setGapIds(q.map((p) => p.id));
+    if (!q.length) { finish(pct, pct); return; }
+    setQueue(q); setQi(0); setShown(false); setRound(1); setPhase("fix");
+  }
+  function mark(ok) {
+    const p = queue[qi];
+    setPoints((ps) => ps.map((x) => (x.id === p.id ? { ...x, s: ok ? "g" : "y" } : x)));
+    setShown(false);
+    if (qi + 1 < queue.length) setQi(qi + 1);
+    else setPhase("round");
+  }
+  function nextRound() {
+    const rem = points.filter((p) => p.s !== "g");
+    if (!rem.length) { finish(first, 100); return; }
+    setQueue(rem); setQi(0); setShown(false); setRound((r) => r + 1); setPhase("fix");
+  }
+  function finish(f, last) {
+    const used = Math.max(1, Math.round((Date.now() - t0.current) / 60000));
+    addStudyLog(used, "");
+    setHistory((h) => [{ topic: topic.trim(), src: source.slice(0, 6000), ts: Date.now(), first: f, last }, ...(h || [])].slice(0, 20));
+    setPhase("done");
+  }
+  function saveCards() {
+    const pick = points.filter((p) => gapIds.includes(p.id));
+    const base = (pick.length ? pick : points).slice(0, 60).map((p) => ({ id: uid(), front: blurtCloze(p.t), back: p.t }));
+    try {
+      const decks = readLocal("preplist:flashcards", []);
+      decks.push({ id: uid(), name: `Blurt: ${topic.trim()}`.slice(0, 100), cards: base });
+      localStorage.setItem("preplist:flashcards", JSON.stringify(decks));
+      notify({ kind: "ok", text: "Saved as a flashcard deck in Flashcards." });
+    } catch { notify({ kind: "error", text: "Couldn't save the flashcards on this device." }); }
+  }
+  const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+  if (phase === "setup") {
+    return (
+      <div className="pp-two">
+        <div className="pp-card pp-sec">
+          <div className="pp-serif" style={{ fontSize: 22, fontWeight: 700 }}>Blurt it out</div>
+          <div className="pp-sub" style={{ fontSize: 13.5, margin: "4px 0 14px" }}>Write everything you remember with your notes closed. Then see exactly what you missed, and drill only the gaps until they are all green.</div>
+          <Field label="Topic"><input className="pp-input pp-field" style={{ width: "100%" }} placeholder="e.g. Photosynthesis" value={topic} onChange={(e) => setTopic(e.target.value)} /></Field>
+          <Field label="Your notes on it (optional, but then it checks for you)">
+            <textarea className="pp-input" style={{ width: "100%", padding: "9px 12px", fontSize: 14, minHeight: 120, resize: "vertical", fontFamily: "inherit" }} placeholder="Paste the notes or key points here. One point per line works best. Without them, you check your own blurt." value={source} onChange={(e) => setSource(e.target.value)} />
+          </Field>
+          <div className="pp-sub" style={{ fontSize: 12.5, marginBottom: 6 }}>Blurting time</div>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
+            {[[3, "3 min"], [5, "5 min"], [10, "10 min"], [0, "No timer"]].map(([v, l]) => <button key={v} className={`pp-chip ${mins === v ? "selected" : ""}`} onClick={() => setMins(v)}>{l}</button>)}
+          </div>
+          <button className="pp-btn pp-btn-primary" style={{ width: "100%", padding: "11px 0", opacity: topic.trim() ? 1 : 0.5 }} disabled={!topic.trim()} onClick={begin}>Start blurting</button>
+        </div>
+        <div className="pp-card pp-sec">
+          <div className="pp-eyebrow">How it works</div>
+          <ol style={{ margin: "10px 0 0", paddingLeft: 18, fontSize: 13.5, lineHeight: 1.7 }}>
+            <li>Blurt: write all you remember from memory.</li>
+            <li>Check: your notes are marked green (got it), yellow (partly) or red (missed). You can tap any point to change its colour.</li>
+            <li>Fix: only the yellow and red points come back as fill-in-the-blank cards. They keep coming back until everything is green.</li>
+            <li>Done: see your score, save the gaps as flashcards, and re-blurt tomorrow to lock it in.</li>
+          </ol>
+          {history.length > 0 && (
+            <div style={{ marginTop: 16 }}>
+              <div className="pp-eyebrow" style={{ marginBottom: 6 }}>Your recent blurts</div>
+              {history.slice(0, 5).map((h, i) => (
+                <div key={h.ts + "-" + i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderTop: i ? "1px solid var(--border)" : "none" }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{h.topic}</div>
+                    <div className="pp-sub" style={{ fontSize: 12 }}>{h.first}% first try → {h.last}% · {ago(h.ts)}</div>
+                  </div>
+                  <button className="pp-btn pp-btn-ghost" style={{ padding: "5px 11px", fontSize: 12.5 }} onClick={() => { setTopic(h.topic); setSource(h.src || ""); }}>Blurt again</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === "blurt") {
+    const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+    return (
+      <div className="pp-card pp-sec">
+        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <div className="pp-serif" style={{ fontSize: 20, fontWeight: 700 }}>{topic}</div>
+          {mins > 0 && <div style={{ marginLeft: "auto", fontWeight: 700, fontVariantNumeric: "tabular-nums", color: left <= 30 ? "#C8454A" : "var(--text)" }}>{fmt(left)}</div>}
+        </div>
+        {mins > 0 && <div className="pp-bar" style={{ margin: "8px 0 12px" }}><i style={{ width: `${(left / (mins * 60)) * 100}%` }} /></div>}
+        <div className="pp-sub" style={{ fontSize: 13, marginBottom: 8 }}>Notes closed. Write everything you remember about this topic. Messy is fine, and so is guessing.</div>
+        <textarea className="pp-input" autoFocus style={{ width: "100%", padding: "12px 14px", fontSize: 15, minHeight: 280, resize: "vertical", fontFamily: "inherit", lineHeight: 1.6 }} placeholder="Start writing…" value={text} onChange={(e) => setText(e.target.value)} />
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>
+          <span className="pp-sub" style={{ fontSize: 12.5 }}>{words} word{words === 1 ? "" : "s"}</span>
+          <button className="pp-btn pp-btn-primary" style={{ marginLeft: "auto", padding: "10px 22px", opacity: words ? 1 : 0.5 }} disabled={!words} onClick={toCheck}>I'm done: check it</button>
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === "check") {
+    return (
+      <div>
+        <div className="pp-card pp-sec" style={{ marginBottom: 14 }}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
+            <div style={{ fontSize: 34, fontWeight: 800, letterSpacing: "-0.03em" }}>{pct}%</div>
+            <div className="pp-sub" style={{ fontSize: 13.5 }}>{hasSource ? "of your notes found in your blurt" : "remembered so far"} · {greens} green · {yellows} yellow · {points.length - greens - yellows - points.filter((p) => p.s === "u").length} red{points.some((p) => p.s === "u") ? ` · ${points.filter((p) => p.s === "u").length} not rated` : ""}</div>
+          </div>
+          <div className="pp-sub" style={{ fontSize: 12.5, marginTop: 6 }}>{hasSource ? "I compared your blurt with your notes. Tap any point to change its colour if I got it wrong." : "Tap each line of your blurt: green if it is right, yellow if you are unsure, red if it is wrong. Then add anything you forgot."}</div>
+        </div>
+        <div className="pp-card pp-sec">
+          {points.length === 0 && <div className="pp-sub">Nothing to check yet. Add what you forgot below.</div>}
+          {points.map((p) => {
+            const [bg, fg, label] = BLURT_TONE[p.s];
+            return (
+              <button key={p.id} onClick={() => cycle(p.id)} style={{ appearance: "none", WebkitAppearance: "none", display: "flex", gap: 12, alignItems: "flex-start", width: "100%", textAlign: "left", font: "inherit", color: "inherit", cursor: "pointer", background: bg, border: 0, borderLeft: `5px solid ${fg}`, borderRadius: 10, padding: "10px 12px", margin: "0 0 8px" }}>
+                <span style={{ flex: 1, fontSize: 14, lineHeight: 1.5 }}>{p.t}</span>
+                <span style={{ color: fg, fontSize: 11.5, fontWeight: 700, whiteSpace: "nowrap" }}>{label}</span>
+              </button>
+            );
+          })}
+          <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+            <input className="pp-input pp-field" style={{ flex: 1 }} placeholder="Forgot something? Type it here to add it as a gap" value={forgot} onChange={(e) => setForgot(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") addForgot(); }} />
+            <button className="pp-btn pp-btn-ghost" style={{ padding: "8px 14px" }} onClick={addForgot}>Add</button>
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 16 }}>
+            <button className="pp-btn pp-btn-primary" style={{ padding: "10px 22px" }} onClick={startFix}>{gaps.length || points.some((p) => p.s === "u") ? "Fix the gaps" : "All green! Finish"}</button>
+            {!hasSource && points.some((p) => p.s === "u") && <button className="pp-btn pp-btn-ghost" style={{ padding: "10px 16px" }} onClick={() => setPoints((ps) => ps.map((p) => (p.s === "u" ? { ...p, s: "g" } : p)))}>Mark all unrated as green</button>}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === "fix") {
+    const p = queue[qi];
+    return (
+      <div className="pp-card pp-sec">
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
+          <div className="pp-eyebrow">Round {round} · {qi + 1} of {queue.length}</div>
+          <div className="pp-sub" style={{ marginLeft: "auto", fontSize: 12.5 }}>{points.filter((x) => x.s === "g").length} of {points.length} green</div>
+        </div>
+        <div className="pp-bar" style={{ marginBottom: 16 }}><i style={{ width: `${(points.filter((x) => x.s === "g").length / Math.max(1, points.length)) * 100}%` }} /></div>
+        <div style={{ fontSize: 17, lineHeight: 1.7, fontWeight: 600, padding: "6px 0 14px", letterSpacing: shown ? 0 : "0.01em" }}>{shown ? p.t : blurtCloze(p.t)}</div>
+        {!shown ? (
+          <>
+            <div className="pp-sub" style={{ fontSize: 12.5, marginBottom: 10 }}>Say or write what goes in the blanks, then reveal the answer.</div>
+            <button className="pp-btn pp-btn-primary" style={{ padding: "10px 22px" }} onClick={() => setShown(true)}>Reveal</button>
+          </>
+        ) : (
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className="pp-btn pp-btn-primary" style={{ padding: "10px 22px" }} onClick={() => mark(true)}>Got it (green)</button>
+            <button className="pp-btn pp-btn-ghost" style={{ padding: "10px 18px" }} onClick={() => mark(false)}>Still shaky (yellow)</button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (phase === "round") {
+    const rem = points.filter((p) => p.s !== "g").length;
+    return (
+      <div className="pp-card pp-sec" style={{ textAlign: "center" }}>
+        <div className="pp-serif" style={{ fontSize: 22, fontWeight: 700 }}>{rem ? `Round ${round} done` : "Everything is green!"}</div>
+        <div className="pp-sub" style={{ margin: "6px 0 14px" }}>{rem ? `${rem} point${rem === 1 ? "" : "s"} still not green. Go again, they will stick.` : "You have got every point."}</div>
+        <button className="pp-btn pp-btn-primary" style={{ padding: "10px 22px", marginRight: 8 }} onClick={nextRound}>{rem ? `Go again (${rem} left)` : "Finish"}</button>
+        {rem > 0 && <button className="pp-btn pp-btn-ghost" style={{ padding: "10px 18px" }} onClick={() => finish(first, Math.round(((points.length - rem) / Math.max(1, points.length)) * 100))}>Finish for now</button>}
+      </div>
+    );
+  }
+
+  return (
+    <div className="pp-card pp-sec" style={{ textAlign: "center" }}>
+      <div className="pp-serif" style={{ fontSize: 24, fontWeight: 700 }}>Nicely done</div>
+      <div style={{ fontSize: 38, fontWeight: 800, letterSpacing: "-0.03em", margin: "6px 0" }}>{first}% → {history[0] ? history[0].last : 100}%</div>
+      <div className="pp-sub" style={{ marginBottom: 16, fontSize: 13.5 }}>First try to where you finished. This session was added to your study time and your streak. Re-blurt this topic tomorrow to lock it in.</div>
+      <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
+        <button className="pp-btn pp-btn-primary" style={{ padding: "10px 20px" }} onClick={saveCards}>Save the points as flashcards</button>
+        <button className="pp-btn pp-btn-ghost" style={{ padding: "10px 20px" }} onClick={() => { setPhase("setup"); }}>Blurt another topic</button>
+      </div>
+    </div>
+  );
+}
+
+function CornellView({ notify }) {
+  const [pages, setPages] = useLocalState("preplist:cornell", []);
+  const [openId, setOpenId] = useState(null);
+  const [cover, setCover] = useState(false);
+  const [tips, setTips] = useState(false);
+  const page = (pages || []).find((p) => p.id === openId);
+  function create() {
+    const p = { id: uid(), title: "", subject: "", date: dayKey(new Date()), cues: "", notes: "", summary: "", updated: Date.now() };
+    setPages((prev) => [p, ...(prev || [])]); setOpenId(p.id); setCover(false);
+  }
+  const patch = (f) => setPages((prev) => (prev || []).map((p) => (p.id === openId ? { ...p, ...f, updated: Date.now() } : p)));
+  const asText = (p) => `${p.title || "Untitled"}${p.subject ? ` (${p.subject})` : ""}\n${p.date}\n\nCUES\n${p.cues}\n\nNOTES\n${p.notes}\n\nSUMMARY\n${p.summary}\n`;
+  async function copy() { try { await navigator.clipboard.writeText(asText(page)); notify({ kind: "ok", text: "Copied to your clipboard." }); } catch { notify({ kind: "error", text: "Couldn't copy. Select the text and copy it yourself." }); } }
+  function download() {
+    const blob = new Blob([asText(page)], { type: "text/plain" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${(page.title || "cornell-notes").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.txt`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  function remove() { if (!window.confirm("Delete this page? This can't be undone.")) return; setPages((prev) => (prev || []).filter((p) => p.id !== openId)); setOpenId(null); }
+  const area = { width: "100%", padding: "10px 12px", fontSize: 14.5, fontFamily: "inherit", lineHeight: 1.6, resize: "vertical" };
+
+  if (!page) {
+    return (
+      <div>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <div className="pp-serif" style={{ fontSize: 22, fontWeight: 700 }}>Cornell notes</div>
+            <div className="pp-sub" style={{ fontSize: 13.5 }}>A page split into cues, notes and a summary. You write the notes, the layout is done for you.</div>
+          </div>
+          <button className="pp-btn pp-btn-primary" style={{ padding: "10px 18px", display: "flex", alignItems: "center", gap: 6 }} onClick={create}><Plus size={15} /> New page</button>
+        </div>
+        {(pages || []).length === 0 ? <div className="pp-card pp-sec"><div className="pp-sub">No pages yet. Press New page to start one. Your pages are saved on this device.</div></div> : (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 12 }}>
+            {pages.map((p) => (
+              <button key={p.id} className="pp-card pp-deck" style={{ padding: 16 }} onClick={() => { setOpenId(p.id); setCover(false); }}>
+                <div style={{ fontWeight: 700, fontSize: 15 }}>{p.title || "Untitled"}</div>
+                <div className="pp-sub" style={{ fontSize: 12.5, marginTop: 3 }}>{p.subject || "No subject"} · {p.date}</div>
+                <div className="pp-sub" style={{ fontSize: 12, marginTop: 6 }}>{(p.notes.trim() ? p.notes.trim().split(/\s+/).length : 0)} words · edited {ago(p.updated)}</div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
+        <button className="pp-btn pp-btn-ghost" style={{ padding: "6px 12px", fontSize: 12.5 }} onClick={() => setOpenId(null)}>← All pages</button>
+        <button className={`pp-chip ${cover ? "selected" : ""}`} onClick={() => setCover((c) => !c)}>{cover ? "Show my notes" : "Cover notes (quiz yourself)"}</button>
+        <button className="pp-btn pp-btn-ghost" style={{ padding: "6px 12px", fontSize: 12.5 }} onClick={() => setTips((t) => !t)}>{tips ? "Hide tips" : "How to use"}</button>
+        <span style={{ marginLeft: "auto", display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <button className="pp-btn pp-btn-ghost" style={{ padding: "6px 12px", fontSize: 12.5 }} onClick={copy}>Copy</button>
+          <button className="pp-btn pp-btn-ghost" style={{ padding: "6px 12px", fontSize: 12.5 }} onClick={download}>Download</button>
+          <button className="pp-btn pp-btn-ghost" style={{ padding: "6px 12px", fontSize: 12.5, color: "#C8454A" }} onClick={remove}>Delete</button>
+        </span>
+      </div>
+      {tips && (
+        <div className="pp-card pp-sec" style={{ marginBottom: 12, fontSize: 13.5, lineHeight: 1.6 }}>
+          <b>1.</b> During the lesson, write your notes in the big right column. <b>2.</b> Afterwards, write questions or keywords in the left column that each note answers. <b>3.</b> Write a 2 to 3 sentence summary in the box at the bottom. <b>4.</b> To revise, press "Cover notes" and answer each cue from memory.
+        </div>
+      )}
+      <div className="pp-card pp-sec">
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+          <input className="pp-input pp-field" style={{ flex: "3 1 220px", fontWeight: 700 }} placeholder="Title / topic" value={page.title} onChange={(e) => patch({ title: e.target.value })} />
+          <input className="pp-input pp-field" style={{ flex: "1 1 130px" }} placeholder="Subject" value={page.subject} onChange={(e) => patch({ subject: e.target.value })} />
+          <input className="pp-input pp-field" type="date" aria-label="Date" style={{ flex: "1 1 140px" }} value={page.date} onChange={(e) => patch({ date: e.target.value })} />
+        </div>
+        <div className="pp-cornell">
+          <div>
+            <div className="pp-eyebrow" style={{ marginBottom: 6 }}>Cues / questions</div>
+            <textarea className="pp-input" style={{ ...area, minHeight: 360 }} placeholder="Questions and keywords go here" value={page.cues} onChange={(e) => patch({ cues: e.target.value })} />
+          </div>
+          <div>
+            <div className="pp-eyebrow" style={{ marginBottom: 6 }}>Notes</div>
+            <textarea className="pp-input" style={{ ...area, minHeight: 360, filter: cover ? "blur(7px)" : "none", pointerEvents: cover ? "none" : "auto" }} placeholder="Write your notes here during the lesson" value={page.notes} onChange={(e) => patch({ notes: e.target.value })} />
+          </div>
+        </div>
+        <div style={{ marginTop: 12 }}>
+          <div className="pp-eyebrow" style={{ marginBottom: 6 }}>Summary</div>
+          <textarea className="pp-input" style={{ ...area, minHeight: 90 }} placeholder="Summarise the whole page in 2 to 3 sentences" value={page.summary} onChange={(e) => patch({ summary: e.target.value })} />
+        </div>
+        <div className="pp-sub" style={{ fontSize: 12, marginTop: 10 }}>Saved automatically on this device.</div>
+      </div>
+    </div>
+  );
+}
+
+const MM_COLORS = ["#4F8FD9", "#E07A5F", "#6BBF8A", "#F2B134", "#9B7ED9", "#E5609A"];
+const MM_W = 1400, MM_H = 900;
+const mmClamp = (x, y) => ({ x: Math.max(70, Math.min(MM_W - 70, x)), y: Math.max(30, Math.min(MM_H - 30, y)) });
+function mmDescendants(nodes, id) { const out = [id]; for (let i = 0; i < out.length; i++) nodes.forEach((n) => { if (n.p === out[i]) out.push(n.id); }); return out; }
+function mmTidy(nodes) {
+  const root = nodes.find((n) => !n.p); if (!root) return nodes;
+  const pos = { [root.id]: { x: MM_W / 2, y: MM_H / 2 } };
+  const place = (id, a0, a1, depth) => {
+    const kids = nodes.filter((n) => n.p === id);
+    kids.forEach((k, i) => {
+      const span = (a1 - a0) / kids.length, a = a0 + span * (i + 0.5);
+      pos[k.id] = mmClamp(MM_W / 2 + Math.cos(a) * 210 * depth, MM_H / 2 + Math.sin(a) * 135 * depth);
+      place(k.id, a0 + span * i, a0 + span * (i + 1), depth + 1);
+    });
+  };
+  place(root.id, -Math.PI / 2, Math.PI * 1.5, 1);
+  return nodes.map((n) => ({ ...n, ...(pos[n.id] || {}) }));
+}
+function mmOutline(nodes, id, depth) { const n = nodes.find((x) => x.id === id); return `${"  ".repeat(depth)}- ${n.t}\n${nodes.filter((c) => c.p === id).map((c) => mmOutline(nodes, c.id, depth + 1)).join("")}`; }
+
+function MindMapView({ notify }) {
+  const [maps, setMaps] = useLocalState("preplist:mindmaps", []);
+  const [openId, setOpenId] = useState(null);
+  const [sel, setSel] = useState(null);
+  const drag = useRef(null);
+  const map = (maps || []).find((m) => m.id === openId);
+  const setMap = (fn) => setMaps((prev) => (prev || []).map((m) => (m.id === openId ? { ...fn(m), updated: Date.now() } : m)));
+  function create() {
+    const rid = uid();
+    const m = { id: uid(), title: "", nodes: [{ id: rid, t: "Main topic", x: MM_W / 2, y: MM_H / 2, c: MM_COLORS[0], p: null }], updated: Date.now() };
+    setMaps((prev) => [m, ...(prev || [])]); setOpenId(m.id); setSel(rid);
+  }
+  function addBranch() {
+    if (!map) return;
+    const parent = map.nodes.find((n) => n.id === (sel || map.nodes[0].id)) || map.nodes[0];
+    const root = map.nodes.find((n) => !n.p), k = map.nodes.filter((n) => n.p === parent.id).length;
+    const dir = parent.p ? Math.atan2(parent.y - root.y, parent.x - root.x) : -Math.PI / 2;
+    const a = parent.p ? dir + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.6 : dir + k * (Math.PI / 3);
+    const nid = uid();
+    const at = mmClamp(parent.x + Math.cos(a) * 170, parent.y + Math.sin(a) * 110);
+    setMap((m) => ({ ...m, nodes: [...m.nodes, { id: nid, t: "New idea", ...at, c: parent.p ? parent.c : MM_COLORS[(k + 1) % MM_COLORS.length], p: parent.id }] }));
+    setSel(nid);
+  }
+  function removeNode() {
+    if (!map || !sel) return;
+    const node = map.nodes.find((n) => n.id === sel);
+    if (!node || !node.p) { notify({ kind: "info", text: "The main topic can't be deleted. Delete the whole map from the list instead." }); return; }
+    const gone = new Set(mmDescendants(map.nodes, sel));
+    setMap((m) => ({ ...m, nodes: m.nodes.filter((n) => !gone.has(n.id)) })); setSel(node.p);
+  }
+  const edit = (id, f) => setMap((m) => ({ ...m, nodes: m.nodes.map((n) => (n.id === id ? { ...n, ...f } : n)) }));
+  function down(e, n) {
+    e.stopPropagation(); setSel(n.id);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { id: n.id, sx: e.clientX, sy: e.clientY, ox: n.x, oy: n.y };
+  }
+  function move(e) { const d = drag.current; if (!d) return; edit(d.id, mmClamp(d.ox + e.clientX - d.sx, d.oy + e.clientY - d.sy)); }
+  function up() { drag.current = null; }
+  async function copyOutline() { try { await navigator.clipboard.writeText(`${map.title || "Mind map"}\n${mmOutline(map.nodes, map.nodes.find((n) => !n.p).id, 0)}`); notify({ kind: "ok", text: "Outline copied." }); } catch { notify({ kind: "error", text: "Couldn't copy." }); } }
+  function downloadSvg() {
+    const by = Object.fromEntries(map.nodes.map((n) => [n.id, n]));
+    const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const lines = map.nodes.filter((n) => n.p).map((n) => { const p = by[n.p]; return `<path d="M${p.x} ${p.y} C${(p.x + n.x) / 2} ${p.y} ${(p.x + n.x) / 2} ${n.y} ${n.x} ${n.y}" stroke="${n.c}" stroke-width="3" fill="none" opacity="0.7"/>`; }).join("");
+    const boxes = map.nodes.map((n) => { const w = Math.max(70, n.t.length * 8.4 + 28); return `<rect x="${n.x - w / 2}" y="${n.y - 18}" width="${w}" height="36" rx="18" fill="${n.c}"/><text x="${n.x}" y="${n.y + 5}" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="600" fill="#fff">${esc(n.t)}</text>`; }).join("");
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${MM_W}" height="${MM_H}" viewBox="0 0 ${MM_W} ${MM_H}"><rect width="100%" height="100%" fill="#ffffff"/>${lines}${boxes}</svg>`;
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })); a.download = `${(map.title || "mind-map").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.svg`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  function removeMap() { if (!window.confirm("Delete this whole mind map? This can't be undone.")) return; setMaps((prev) => (prev || []).filter((m) => m.id !== openId)); setOpenId(null); }
+
+  if (!map) {
+    return (
+      <div>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <div className="pp-serif" style={{ fontSize: 22, fontWeight: 700 }}>Mind maps</div>
+            <div className="pp-sub" style={{ fontSize: 13.5 }}>Draw your own map. Put the topic in the middle, add branches for the main ideas, and drag things around.</div>
+          </div>
+          <button className="pp-btn pp-btn-primary" style={{ padding: "10px 18px", display: "flex", alignItems: "center", gap: 6 }} onClick={create}><Plus size={15} /> New map</button>
+        </div>
+        {(maps || []).length === 0 ? <div className="pp-card pp-sec"><div className="pp-sub">No maps yet. Press New map to start one. Your maps are saved on this device.</div></div> : (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 12 }}>
+            {maps.map((m) => (
+              <button key={m.id} className="pp-card pp-deck" style={{ padding: 16 }} onClick={() => { setOpenId(m.id); setSel(m.nodes[0] && m.nodes[0].id); }}>
+                <div style={{ fontWeight: 700, fontSize: 15 }}>{m.title || (m.nodes.find((n) => !n.p) || {}).t || "Untitled map"}</div>
+                <div className="pp-sub" style={{ fontSize: 12.5, marginTop: 3 }}>{m.nodes.length} idea{m.nodes.length === 1 ? "" : "s"} · edited {ago(m.updated)}</div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+  const by = Object.fromEntries(map.nodes.map((n) => [n.id, n]));
+  const cur = by[sel];
+  return (
+    <div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
+        <button className="pp-btn pp-btn-ghost" style={{ padding: "6px 12px", fontSize: 12.5 }} onClick={() => setOpenId(null)}>← All maps</button>
+        <input className="pp-input pp-field" style={{ flex: "1 1 180px", fontWeight: 700 }} placeholder="Map title" value={map.title} onChange={(e) => setMap((m) => ({ ...m, title: e.target.value }))} />
+        <button className="pp-btn pp-btn-ghost" style={{ padding: "6px 12px", fontSize: 12.5 }} onClick={copyOutline}>Copy outline</button>
+        <button className="pp-btn pp-btn-ghost" style={{ padding: "6px 12px", fontSize: 12.5 }} onClick={downloadSvg}>Download picture</button>
+        <button className="pp-btn pp-btn-ghost" style={{ padding: "6px 12px", fontSize: 12.5, color: "#C8454A" }} onClick={removeMap}>Delete map</button>
+      </div>
+      <div className="pp-card pp-sec" style={{ marginBottom: 10, padding: 14 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <input className="pp-input pp-field" aria-label="Text of the selected idea" style={{ flex: "1 1 200px" }} maxLength={60} placeholder="Tap an idea, then type here" value={cur ? cur.t : ""} disabled={!cur} onChange={(e) => cur && edit(cur.id, { t: e.target.value })} />
+          <button className="pp-btn pp-btn-primary" style={{ padding: "8px 14px", fontSize: 13 }} onClick={addBranch}>+ Branch</button>
+          <button className="pp-btn pp-btn-ghost" style={{ padding: "8px 14px", fontSize: 13 }} onClick={removeNode}>Delete</button>
+          <button className="pp-btn pp-btn-ghost" style={{ padding: "8px 14px", fontSize: 13 }} onClick={() => setMap((m) => ({ ...m, nodes: mmTidy(m.nodes) }))}>Tidy up</button>
+          <span style={{ display: "flex", gap: 5 }}>{MM_COLORS.map((c) => <button key={c} aria-label={`Colour ${c}`} onClick={() => cur && edit(cur.id, { c })} style={{ width: 24, height: 24, borderRadius: 99, background: c, border: cur && cur.c === c ? "3px solid var(--text)" : "2px solid transparent", cursor: "pointer" }} />)}</span>
+        </div>
+        <div className="pp-sub" style={{ fontSize: 12, marginTop: 8 }}>Tap an idea to select it. Drag to move it. "+ Branch" adds a new idea under the selected one. Saved automatically on this device.</div>
+      </div>
+      <div className="pp-card" style={{ padding: 0, overflow: "auto", height: "62dvh", minHeight: 360, background: "color-mix(in srgb, var(--text) 3%, var(--surface))" }} onPointerDown={() => setSel(null)}>
+        <div style={{ position: "relative", width: MM_W, height: MM_H }}>
+          <svg width={MM_W} height={MM_H} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+            {map.nodes.filter((n) => n.p && by[n.p]).map((n) => { const p = by[n.p]; return <path key={n.id} d={`M${p.x} ${p.y} C${(p.x + n.x) / 2} ${p.y} ${(p.x + n.x) / 2} ${n.y} ${n.x} ${n.y}`} stroke={n.c} strokeWidth="3" fill="none" opacity="0.65" />; })}
+          </svg>
+          {map.nodes.map((n) => (
+            <div key={n.id} onPointerDown={(e) => down(e, n)} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+              style={{ position: "absolute", left: n.x, top: n.y, transform: "translate(-50%, -50%)", background: n.c, color: "#fff", padding: n.p ? "8px 16px" : "12px 22px", borderRadius: 999, fontWeight: n.p ? 600 : 800, fontSize: n.p ? 14 : 16, whiteSpace: "nowrap", cursor: "grab", touchAction: "none", userSelect: "none", boxShadow: sel === n.id ? "0 0 0 3px var(--surface), 0 0 0 6px var(--text)" : "0 2px 6px rgba(13,27,42,0.2)" }}>{n.t || " "}</div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function StudyHub({ sharedDecks, user, notify, onGo }) {
   const [sub, setSub] = useLocalState("preplist:studySub", "cards");
   return (
     <div>
-      <div className="pp-seg" role="tablist" aria-label="Study hub sections" style={{ marginBottom: 20 }}>
-        {[["cards", "Flashcards"], ["techniques", "Study techniques"]].map(([id, label]) => (
+      <div className="pp-seg" role="tablist" aria-label="Study hub sections" style={{ marginBottom: 20, maxWidth: "100%", overflowX: "auto" }}>
+        {[["cards", "Flashcards"], ["blurt", "Blurt"], ["cornell", "Cornell notes"], ["mindmap", "Mind maps"], ["techniques", "Study techniques"]].map(([id, label]) => (
           <button key={id} role="tab" aria-selected={sub === id} onClick={() => setSub(id)}>{label}</button>
         ))}
       </div>
-      {sub === "techniques" ? <TechniquesView onGo={onGo} onSwitchToCards={() => setSub("cards")} /> : <FlashcardsView sharedDecks={sharedDecks} user={user} notify={notify} />}
+      {sub === "techniques" ? <TechniquesView onGo={onGo} onSwitchToCards={() => setSub("cards")} onSwitchSub={setSub} />
+        : sub === "blurt" ? <BlurtView notify={notify} />
+        : sub === "cornell" ? <CornellView notify={notify} />
+        : sub === "mindmap" ? <MindMapView notify={notify} />
+        : <FlashcardsView sharedDecks={sharedDecks} user={user} notify={notify} />}
     </div>
   );
 }
