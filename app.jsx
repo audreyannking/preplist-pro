@@ -718,7 +718,7 @@ function Tag({ text }) {
 }
 function GradeTag({ text }) {
   if (!text) return null;
-  return <span style={{ background: "var(--bg)", border: "1px solid var(--border)", color: "var(--muted)", padding: "2px 9px", borderRadius: 999, fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" }}>{text}</span>;
+  return <span style={{ background: "var(--bg)", border: "1px solid var(--border)", color: "var(--muted)", padding: "2px 9px", borderRadius: 999, fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" }}>{gradeLabel(text)}</span>;
 }
 function YearSelect({ value, onChange, label }) {
   const opts = academicYearOptions();
@@ -779,7 +779,7 @@ function GradeSelect({ value, onChange, includeAll, label }) {
   return (
     <select className="pp-select" aria-label={label || "Grade"} style={{ padding: "9px 10px", fontSize: 14, width: "100%" }} value={value} onChange={(e) => onChange(e.target.value)}>
       {includeAll ? <option value="">All grades</option> : <option value="" disabled>Grade…</option>}
-      {GRADES.map((g) => <option key={g} value={g}>{g}</option>)}
+      {GRADES.map((g) => <option key={g} value={g}>{gradeLabel(g)}</option>)}
     </select>
   );
 }
@@ -819,7 +819,7 @@ function FilterBar({ query, setQuery, subject, setSubject, grade, setGrade, plac
         <input className="pp-input" style={{ width: "100%", padding: "9px 12px 9px 34px", fontSize: 14 }} placeholder={placeholder} value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
       {!hideSubject && <div style={{ width: 168 }}><SubjectSelect value={subject} onChange={setSubject} includeAll /></div>}
-      {!hideGrade && <div style={{ width: 150 }}><GradeSelect value={grade} onChange={setGrade} includeAll /></div>}
+      {!hideGrade && <div style={{ width: 190 }}><GradeSelect value={grade} onChange={setGrade} includeAll /></div>}
       {setYear && <YearFilter items={yearItems} value={year || ""} onChange={setYear} />}
       {extra}
     </div>
@@ -852,8 +852,8 @@ function BookLogo({ size = 26, style }) {
   );
 }
 
-const GRADE_CHOICES = [7, 8, 9, 10, 11, 12].map((n) => ({ n, value: `${n}th Grade`, label: `Grade ${n}` }));
-const gradeLabel = (g) => (g ? g.replace(/^(\d+)\w*\s+Grade$/, "Grade $1") : "");
+const GRADE_CHOICES = [7, 8, 9, 10, 11, 12].map((n) => ({ n, value: `${n}th Grade`, label: `Grade ${n} / Year ${n + 1}` }));
+const gradeLabel = (g) => (g ? g.replace(/^(\d+)\w*\s+Grade$/, (_, n) => `Grade ${n} / Year ${Number(n) + 1}`) : "");
 
 const SURVEY_VERSION = 1;
 const SURVEY_FREQUENCY_OPTIONS = [
@@ -932,7 +932,7 @@ function csvCell(value) {
 
 function GradeButtons({ value, onPick }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
       {GRADE_CHOICES.map((g) => (
         <button key={g.n} className="pp-role-card" onClick={() => onPick(g.value)} aria-pressed={value === g.value}
           style={{ padding: "14px 6px", textAlign: "center", fontWeight: 700, fontSize: 15, color: "var(--text)", borderColor: value === g.value ? "var(--accent)" : undefined }}>
@@ -1342,7 +1342,7 @@ function NoteCover({ subject, grade, year, pages, children }) {
         {children}
       </div>
       <div style={{ display: "flex", gap: 6, alignItems: "center", position: "relative", marginTop: 14 }}>
-        {grade && <span style={{ background: "rgba(255,255,255,0.6)", color: c.fg, padding: "2px 9px", borderRadius: 999, fontSize: 11.5, fontWeight: 700 }}>{grade}</span>}
+        {grade && <span style={{ background: "rgba(255,255,255,0.6)", color: c.fg, padding: "2px 9px", borderRadius: 999, fontSize: 11.5, fontWeight: 700 }}>{gradeLabel(grade)}</span>}
         {year && <span style={{ background: "rgba(255,255,255,0.6)", color: c.fg, padding: "2px 9px", borderRadius: 999, fontSize: 11.5, fontWeight: 700 }}>{year}</span>}
         {pages > 1 && <span style={{ background: "rgba(255,255,255,0.6)", color: c.fg, padding: "2px 9px", borderRadius: 999, fontSize: 11.5, fontWeight: 700 }}>{pages} pages</span>}
       </div>
@@ -3727,7 +3727,7 @@ function FlashcardsView({ sharedDecks, user, notify }) {
                 <div style={{ flex: 1, minWidth: 150 }}><select className="pp-select" aria-label="Grade" style={{ padding: "9px 10px", fontSize: 14, width: "100%" }} value={newGrade} onChange={(e) => setNewGrade(e.target.value)}>
                   <option value="" disabled>Grade…</option>
                   <option value={ALL_GRADES}>All grades</option>
-                  {GRADES.map((g) => <option key={g} value={g}>{g}</option>)}
+                  {GRADES.map((g) => <option key={g} value={g}>{gradeLabel(g)}</option>)}
                 </select></div>
               </div>
             )}
@@ -6812,7 +6812,7 @@ function HomeUpdates({ user, onJump }) {
       });
     return () => { dead = true; };
   }, []);
-  const mine = useMemo(() => (items || []).filter((x) => !user.grade || !x.grade || x.grade === user.grade || x.grade === ALL_GRADES).filter((x) => Date.now() - x.createdAt < 30 * 86400000).sort((a, b) => b.createdAt - a.createdAt), [items, user.grade]);
+  const mine = useMemo(() => (items || []).filter((x) => !user.grade || !x.grade || x.grade === user.grade || x.grade === ALL_GRADES).filter((x) => Date.now() - x.createdAt < 7 * 86400000).sort((a, b) => b.createdAt - a.createdAt), [items, user.grade]);
   const fresh = mine.filter((x) => x.createdAt > seen).length;
   const shown = all ? mine.slice(0, 20) : mine.slice(0, 5);
   function markRead() { const t = Date.now(); setSeen(t); try { localStorage.setItem("preplist:notifSeen", JSON.stringify(t)); } catch { /* optional */ } }
@@ -6824,18 +6824,19 @@ function HomeUpdates({ user, onJump }) {
         {fresh > 0 && <button className="pp-btn pp-btn-ghost" style={{ marginLeft: "auto", padding: "4px 10px", fontSize: 12 }} onClick={markRead}>Mark all as read</button>}
       </div>
       {items === null ? <div className="pp-sub" style={{ marginTop: 10 }}>Checking for new uploads…</div> : mine.length === 0 ? (
-        <div className="pp-sub" style={{ marginTop: 10, fontSize: 13 }}>Nothing new in the last 30 days. New notes, videos and files for your grade will show up here.</div>
+        <div className="pp-sub" style={{ marginTop: 10, fontSize: 13 }}>Nothing new in the last 7 days. New notes, videos and files for your grade will show up here.</div>
       ) : (
         <div style={{ marginTop: 8 }}>
           {shown.map((x, i) => {
             const [, , tab, Ic, label] = RECENT_KINDS.find((k) => k[1] === x.kind);
             const isNew = x.createdAt > seen;
+            const today = Date.now() - x.createdAt < 86400000;
             return (
-              <button key={`${x.kind}-${x.id}`} onClick={() => onJump(tab, `${x.kind}-${x.id}`)} style={{ appearance: "none", WebkitAppearance: "none", background: "none", border: 0, borderTop: i ? "1px solid var(--border)" : "none", color: "inherit", font: "inherit", textAlign: "left", cursor: "pointer", display: "flex", alignItems: "center", gap: 12, width: "100%", padding: "10px 0" }}>
+              <button key={`${x.kind}-${x.id}`} onClick={() => onJump(tab, `${x.kind}-${x.id}`)} style={{ appearance: "none", WebkitAppearance: "none", background: "none", border: 0, borderTop: i ? "1px solid var(--border)" : "none", color: "inherit", font: "inherit", textAlign: "left", cursor: "pointer", display: "flex", alignItems: "center", gap: 12, width: "100%", padding: today ? "10px 10px" : "10px 0", borderRadius: today ? 12 : 0, background: today ? "color-mix(in srgb, var(--accent) 11%, transparent)" : "none" }}>
                 <span className="pp-tile-ic" style={{ width: 34, height: 34, borderRadius: 10, flexShrink: 0 }}><Ic size={16} /></span>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: "block", fontSize: 14, fontWeight: isNew ? 700 : 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{x.title}</span>
-                  <span className="pp-sub" style={{ display: "block", fontSize: 12 }}>{label}{x.subject ? ` · ${x.subject}` : ""}{!user.grade && x.grade ? ` · ${x.grade}` : ""} · {ago(x.createdAt)}</span>
+                  <span className="pp-sub" style={{ display: "block", fontSize: 12 }}>{label}{x.subject ? ` · ${x.subject}` : ""}{!user.grade && x.grade ? ` · ${gradeLabel(x.grade)}` : ""} · {today ? <b style={{ color: "var(--accent)" }}>{ago(x.createdAt)}</b> : ago(x.createdAt)}</span>
                 </span>
                 {isNew && <span aria-label="New" style={{ width: 9, height: 9, borderRadius: 99, background: "var(--accent)", flexShrink: 0 }} />}
               </button>
