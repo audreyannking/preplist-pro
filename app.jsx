@@ -678,6 +678,9 @@ function GlobalStyle() {
       @media (prefers-reduced-motion: reduce) { .lab-p, .lab-flash, .lab-smoke, .lab-bubble { animation: none !important; } .lab-p { opacity: 0; } }
       .pp-cornell { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); }
       @media (max-width: 560px) { .pp-cornell { grid-template-columns: minmax(0, 1fr); } }
+      .biz-line { stroke-dasharray: 420; stroke-dashoffset: 420; animation: bizDraw 1.4s ease-out forwards; }
+      @keyframes bizDraw { to { stroke-dashoffset: 0; } }
+      @media (prefers-reduced-motion: reduce) { .biz-line { animation: none; stroke-dashoffset: 0; } }
       .pp-home-grid { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
       @media (min-width: 760px) { .pp-home-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } }
       .pp-tile { appearance: none; -webkit-appearance: none; text-align: left; font: inherit; color: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 10px; padding: 18px; min-height: 132px; width: 100%; }
@@ -5692,13 +5695,130 @@ const CHEM_AP = chemRows([
   ["Synthesis", "I want to check the purity of my aspirin for leftover salicylic acid.", "Add iron(III) chloride: a purple colour shows salicylic acid is still present", "I add iron(III) chloride to my aspirin product.", "A purple colour forms if salicylic acid is still there", "Salicylic acid has a phenol group, which makes a purple complex with iron(III) ions."]
 ]);
 
+/* ---------------------------------------------------------------------- */
+/* Game Mode: business and economics (boardroom)                           */
+/* ---------------------------------------------------------------------- */
+
+// Each row: [topic, kind, scenario, question, correct answer, [3 wrong answers], explanation]
+// kind: "case" = identify the concept or decision, "effect" = work out the consequence, "calc" = do the maths.
+const bizRows = (rows) => rows.map(([g, kind, scenario, q, a, w, why], i) => ({ id: String(i), g, kind, scenario, q, a, w, why }));
+
+const BIZ_IGCSE_BUS = bizRows([
+  ["Business activity", "case", "Sana opens a bakery using her own savings. If it fails, she could lose her house as well as her savings.", "Which type of ownership is Sana most likely to have?", "Sole trader, because she has unlimited liability", ["Private limited company, because shareholders have limited liability", "Public limited company, because it can sell shares publicly", "Co-operative, because profits are shared equally"], "A sole trader and the business are the same legal person, so owners' personal assets are at risk."],
+  ["Business activity", "case", "A farmer grows wheat, a mill turns the wheat into flour, and a supermarket sells bread made from that flour.", "In which sector does the mill operate?", "Secondary sector, because it manufactures a product", ["Primary sector, because it uses a natural raw material", "Tertiary sector, because it supplies the supermarket", "Quaternary sector, because it uses technology"], "Secondary firms turn raw materials into finished or semi-finished goods."],
+  ["Business activity", "case", "A new café has $8,000 to spend. It can buy an espresso machine or run an advertising campaign, but not both.", "What is the opportunity cost of buying the machine?", "The advertising campaign it could have paid for instead", ["$8,000, the price of the machine", "The resale value of the machine", "The profit the machine will earn"], "Opportunity cost is the next best alternative given up, not the money spent."],
+  ["People in business", "case", "A factory pays workers a set amount for every unit made. Output has risen, but the number of defective units has also risen.", "Which weakness of piece-rate pay does this show?", "Workers may rush, so quality can fall", ["Workers have no reason to work faster", "Wages stay the same however much is produced", "It increases the fixed costs of the factory"], "Pay linked to quantity can reduce quality if workers hurry."],
+  ["People in business", "case", "A manager puts each important decision to a staff vote and follows the majority.", "Which leadership style is this?", "Democratic", ["Autocratic", "Laissez-faire", "Paternalistic"], "Democratic leaders involve employees in decisions; autocratic leaders decide alone."],
+  ["Marketing", "effect", "A phone company cuts the price of an older model from $300 to $250. Sales rise only from 1,000 to 1,050 units.", "What does this show about demand and revenue?", "Demand is price inelastic, so total revenue falls", ["Demand is price elastic, so total revenue rises", "Demand is unit elastic, so revenue stays the same", "Demand is perfectly elastic, so revenue doubles"], "Revenue fell from $300,000 to $262,500. A 17% price cut caused only a 5% rise in quantity."],
+  ["Marketing", "case", "A luxury watch brand sells only in a few exclusive shops, with a very high price and glossy magazine adverts.", "Which element of the marketing mix is shown by choosing only exclusive shops?", "Place", ["Product", "Price", "Promotion"], "Place is about where and how the product is distributed."],
+  ["Marketing", "case", "Before launching a new energy drink, a firm surveys 500 teenagers about taste and price.", "What is one advantage of this primary research?", "The data answers the firm's own specific questions", ["It is nearly always cheaper than secondary research", "It is already published, so it can be used immediately", "It is always more reliable than secondary data"], "Primary research is collected first-hand for the firm's own purpose, though it costs more time and money."],
+  ["Operations", "calc", "A firm sells its product for $20. Variable cost per unit is $12. Fixed costs are $16,000.", "How many units must it sell to break even?", "2,000 units", ["800 units", "1,333 units", "4,000 units"], "Contribution per unit = 20 - 12 = $8. Break-even = 16,000 / 8 = 2,000."],
+  ["Operations", "case", "A factory makes one identical product in very large quantities on a continuous moving line.", "Which production method is this?", "Flow production", ["Job production", "Batch production", "Cell production"], "Flow production is continuous and suits standardised, high-volume goods."],
+  ["Finance", "calc", "A business has revenue of $250,000, cost of sales of $150,000 and expenses of $60,000.", "What is its net profit margin?", "16%", ["40%", "24%", "60%"], "Net profit = 250,000 - 150,000 - 60,000 = 40,000. 40,000 / 250,000 = 16%."],
+  ["Finance", "calc", "A company made an operating profit of $30,000 and has capital employed of $200,000.", "What is the return on capital employed (ROCE)?", "15%", ["6.7%", "30%", "1.5%"], "ROCE = operating profit / capital employed x 100 = 30,000 / 200,000 = 15%."],
+  ["Finance", "effect", "A business is highly profitable but cannot pay its suppliers on time. Its customers pay 60 days after delivery, but suppliers must be paid in 30 days.", "What best explains the problem?", "Profit is not the same as cash: money arrives later than it must be paid out", ["Profit and cash flow are always the same", "The business must actually be making a loss", "Its fixed costs must be zero"], "A firm can be profitable but run out of cash because of timing, which is a cash-flow problem."],
+  ["External influences", "effect", "Interest rates rise sharply. A building firm has borrowed heavily to buy land.", "What is the most likely effect on the firm?", "Higher loan repayments cut its profit, and fewer people can afford to buy houses", ["Lower costs and higher demand for houses", "No effect, because loan repayments never change", "Imports become cheaper, so costs fall"], "Higher interest raises the cost of borrowing for both the firm and its customers."],
+  ["External influences", "effect", "The local currency strengthens against the US dollar. A local firm sells its goods abroad and is paid in dollars.", "What is the effect on the exporter?", "Each dollar earned buys less local currency, so revenue falls or prices must rise", ["Exports become cheaper abroad, so sales rise", "Imported materials become more expensive, so costs rise", "There is no effect on exporters"], "A stronger currency makes exports less competitive."]
+]);
+
+const BIZ_IGCSE_ECON = bizRows([
+  ["The basic problem", "case", "A government has a limited budget. It can build a new hospital or a new motorway, but not both.", "Which concept does this choice show?", "Scarcity and opportunity cost", ["Surplus and deficit", "Market equilibrium", "Division of labour"], "Limited resources force choices, and the best alternative given up is the opportunity cost."],
+  ["Demand and supply", "effect", "A poor harvest reduces the supply of rice. Demand does not change.", "What happens to the price and the quantity traded?", "The price rises and the quantity traded falls", ["The price falls and the quantity traded rises", "The price rises and the quantity traded rises", "Neither changes"], "Supply shifts left, so price rises and the quantity bought and sold falls."],
+  ["Demand and supply", "effect", "A health report shows a popular snack causes illness. Consumers' tastes change.", "What happens to the market for the snack?", "Demand falls, so the price and the quantity both fall", ["Demand rises, so the price and the quantity both rise", "Supply falls, so the price rises", "Only the quantity falls, the price stays the same"], "A fall in demand shifts the demand curve left, lowering equilibrium price and quantity."],
+  ["Elasticity", "calc", "The price of a good rises from $10 to $12. The quantity demanded falls from 100 to 90 units.", "What is the price elasticity of demand (ignoring the sign)?", "0.5, which is price inelastic", ["2.0, which is price elastic", "0.2, which is price inelastic", "1.0, which is unit elastic"], "%ΔQ = 10%, %ΔP = 20%, so PED = 10 / 20 = 0.5."],
+  ["Elasticity", "effect", "A firm sells a good with inelastic demand and raises its price by 10%.", "What happens to its total revenue?", "It rises, because quantity falls by less than 10%", ["It falls, because quantity falls by more than 10%", "It stays the same", "It cannot change"], "With inelastic demand, the % fall in quantity is smaller than the % rise in price."],
+  ["Firms and costs", "case", "A large bakery buys flour in huge quantities and gets a lower price per kilogram.", "Which economy of scale is this?", "Purchasing (bulk-buying)", ["Financial", "Technical", "Marketing"], "Large firms can negotiate lower prices from suppliers by ordering in bulk."],
+  ["Firms and costs", "calc", "A firm's total cost of making 100 units is $5,000. Its fixed costs are $2,000.", "What is the average variable cost?", "$30", ["$50", "$20", "$70"], "Total variable cost = 5,000 - 2,000 = 3,000. 3,000 / 100 = $30."],
+  ["Government and the economy", "effect", "A government cuts income tax and raises its spending, paying for it by borrowing.", "What type of policy is this, and what is one likely effect?", "Expansionary fiscal policy, which raises demand and output but can raise inflation", ["Contractionary fiscal policy, which cuts demand", "Expansionary monetary policy, which cuts interest rates", "Supply-side policy, which lowers prices immediately"], "Lower taxes and higher spending increase aggregate demand."],
+  ["Government and the economy", "case", "A central bank raises its interest rate to bring inflation down.", "Which type of policy is this?", "Contractionary monetary policy", ["Expansionary fiscal policy", "Supply-side policy", "Protectionist trade policy"], "Monetary policy uses interest rates and money supply to control demand."],
+  ["Government and the economy", "calc", "The consumer price index rises from 120 to 126 over a year.", "What is the rate of inflation?", "5%", ["6%", "4.8%", "26%"], "(126 - 120) / 120 x 100 = 5%."],
+  ["Government and the economy", "case", "A factory closes because robots replace workers, and the laid-off workers do not have the digital skills the new jobs need.", "Which type of unemployment is this?", "Structural unemployment", ["Cyclical unemployment", "Frictional unemployment", "Seasonal unemployment"], "Structural unemployment comes from a mismatch between skills and available jobs."],
+  ["Development and trade", "case", "A country has low literacy, poor health care and low incomes. A researcher wants a measure of living standards that is better than GDP per head alone.", "Which measure should she use?", "The Human Development Index, which adds life expectancy and education to income", ["Total GDP", "The inflation rate", "The balance of payments"], "HDI combines income, health and education."],
+  ["Development and trade", "effect", "A country puts a 20% tariff on imported steel.", "What is the effect on domestic steel producers and consumers?", "Domestic producers gain, but consumers pay higher prices", ["Domestic producers lose, and consumers pay less", "Both producers and consumers gain", "There is no effect on prices"], "Tariffs make imports dearer, protecting local producers at the consumers' expense."],
+  ["Development and trade", "effect", "A country's currency depreciates against others.", "What is the likely effect on the price of its exports and imports?", "Exports become cheaper for foreigners, and imports become dearer", ["Exports become dearer, and imports become cheaper", "Both become cheaper", "Neither price changes"], "A weaker currency lowers export prices abroad and raises the cost of imports."]
+]);
+
+const BIZ_ALEVEL_BUS = bizRows([
+  ["Business and its environment", "case", "A shareholder-owned firm closes a profitable local factory to cut costs. Investors are pleased, but workers and the town are angry.", "Which concept best describes the clash?", "Conflicting objectives between shareholders and other stakeholders", ["Economies of scale", "A lack of market research", "Limited liability"], "Stakeholders can have objectives that cannot all be met at once."],
+  ["Business and its environment", "case", "A business has a strong brand but customer interest in its whole product category is falling.", "In a SWOT analysis, how are these two points classified?", "The brand is a strength and falling interest is a threat", ["The brand is a weakness and falling interest is an opportunity", "Both are weaknesses", "Both are opportunities"], "Strengths and weaknesses are internal; opportunities and threats are external."],
+  ["People in organisations", "effect", "A firm replaces annual bonuses with a higher fixed salary.", "Using Herzberg's theory, what is the likely effect on motivation?", "Pay is a hygiene factor, so it reduces dissatisfaction but may not motivate", ["Pay is a motivator, so motivation rises strongly", "Pay is a self-actualisation need, so effort doubles", "There is no link between pay and satisfaction"], "In Herzberg's theory, pay prevents dissatisfaction but does not by itself motivate."],
+  ["People in organisations", "effect", "A business has many layers of management and a narrow span of control.", "What is the most likely effect?", "Slower decision-making and higher management costs", ["Faster communication", "Greater delegation to staff", "Lower overhead costs"], "Tall structures lengthen the chain of command and add management costs."],
+  ["People in organisations", "case", "Employees resist a new computer system because 'we have always done it this way'.", "What is the best way to reduce the resistance?", "Involve staff early, explain the benefits and train them", ["Announce it suddenly and enforce it", "Offer no training to save money", "Threaten dismissal"], "Communication, involvement and training reduce resistance to change."],
+  ["Marketing", "case", "A product's sales growth has levelled off, competition is intense and profits are at their peak.", "Which stage of the product life cycle is this?", "Maturity", ["Introduction", "Growth", "Decline"], "Sales are high but flattening, with many competitors."],
+  ["Marketing", "case", "A firm sells its existing products in new countries.", "Which Ansoff matrix strategy is this?", "Market development", ["Market penetration", "Product development", "Diversification"], "Existing products in new markets is market development."],
+  ["Marketing", "case", "A product has a low market share in a fast-growing market and uses a lot of cash.", "Which category of the Boston matrix is it?", "Question mark (problem child)", ["Star", "Cash cow", "Dog"], "Low share in a high-growth market is a question mark."],
+  ["Operations", "effect", "A firm adopts just-in-time production. A key supplier delivers late.", "What is the main risk?", "Production stops because there are no buffer stocks", ["Excess finished goods build up", "Warehouse costs rise sharply", "Quality improves automatically"], "JIT holds minimal stock, so supply delays stop production."],
+  ["Operations", "calc", "A factory produced 8,400 units last month. Its maximum capacity is 12,000 units.", "What is its capacity utilisation?", "70%", ["30%", "143%", "84%"], "8,400 / 12,000 x 100 = 70%."],
+  ["Finance", "calc", "A project costs $200,000. Net cash flows are $60k in year 1, $80k in year 2, $90k in year 3 and $50k in year 4.", "What is the payback period?", "2 years and 8 months", ["3 years", "2 years and 4 months", "2 years and 6 months"], "After 2 years $140k is recovered. $60k is still needed from year 3: 60 / 90 x 12 = 8 months."],
+  ["Finance", "calc", "A project costs $200,000 and the total net cash returns over 4 years are $280,000.", "What is the average rate of return (ARR)?", "10%", ["40%", "14%", "7.1%"], "Total profit = 280,000 - 200,000 = 80,000. Average annual profit = 20,000. 20,000 / 200,000 = 10%."],
+  ["Finance", "calc", "A firm has current assets of $90,000, of which $30,000 is inventories, and current liabilities of $60,000.", "What is the acid-test (quick) ratio?", "1.0 : 1", ["1.5 : 1", "0.5 : 1", "3.0 : 1"], "(90,000 - 30,000) / 60,000 = 1.0."],
+  ["Finance", "effect", "A firm's gearing ratio rises from 30% to 60% after it takes out a large loan.", "What is the main risk?", "Higher interest commitments make it more vulnerable if profits fall or rates rise", ["Dividends must rise", "Shareholders lose all control", "Liquidity always improves"], "Higher gearing means more debt interest that must be paid whatever the profit."]
+]);
+
+const BIZ_ALEVEL_ECON = bizRows([
+  ["Basic economic ideas", "case", "A country moves from a point inside its production possibility curve to a point on the curve.", "What does this show?", "Unused or inefficiently used resources are now being fully employed", ["Economic growth has shifted the curve outwards", "Scarcity has been eliminated", "Opportunity cost has fallen to zero"], "A shift outwards is growth; a move to the curve means better use of existing resources."],
+  ["Price and the market", "effect", "The price of coffee, a substitute for tea, rises sharply.", "What is the effect on the market for tea?", "Demand for tea rises, so the price and the quantity both rise", ["Demand for tea falls, so the price falls", "Supply of tea rises, so the price falls", "There is no change in the tea market"], "A higher price for a substitute raises demand for the other good."],
+  ["Price and the market", "calc", "Incomes rise by 5%. The quantity demanded of a good rises by 12%.", "What is the income elasticity of demand?", "+2.4, so it is a normal luxury good", ["+0.42, so it is a normal necessity", "-2.4, so it is an inferior good", "+7, so it is a Giffen good"], "YED = %ΔQ / %Δincome = 12 / 5 = +2.4. A value above 1 is a luxury."],
+  ["Price and the market", "calc", "The cross elasticity of demand between goods A and B is -1.5.", "What is the relationship between A and B?", "They are complements", ["They are substitutes", "They are unrelated", "A is an inferior good"], "Negative XED means that a rise in the price of one reduces demand for the other."],
+  ["Market failure", "case", "A factory pollutes a river and imposes costs on fishers, who receive no compensation.", "Which concept does this show?", "A negative externality, where social cost exceeds private cost", ["A positive externality", "A public good problem", "A merit good with information failure"], "The firm ignores the external cost, so it over-produces."],
+  ["Market failure", "case", "Street lighting cannot be withheld from non-payers, and one person's use does not reduce what is left for others.", "Why will a free market not provide it adequately?", "It is a public good, so there is a free-rider problem", ["It has negative externalities", "It is a merit good with information failure", "Its demand is perfectly elastic"], "Non-excludable and non-rival goods are under-provided by private firms."],
+  ["Government intervention", "effect", "A per-unit tax is placed on cigarettes, which have inelastic demand.", "Who bears most of the burden of the tax?", "Consumers, because demand is inelastic", ["Producers, because supply is elastic", "The burden is shared equally", "The government"], "When demand is less elastic than supply, consumers bear most of the tax."],
+  ["Government intervention", "effect", "A government sets a maximum rent below the equilibrium rent.", "What is the result?", "Excess demand (a shortage) and possibly a black market", ["A surplus of rental housing", "No change in the market", "A higher quantity supplied"], "A price ceiling below equilibrium creates a shortage."],
+  ["The macroeconomy", "effect", "Consumer confidence falls sharply and households cut their spending. The economy has spare capacity.", "What is the effect on aggregate demand and output?", "AD shifts left, reducing real GDP", ["AD shifts right, raising real GDP", "LRAS shifts left", "SRAS shifts right"], "Lower consumption reduces AD, so equilibrium output falls."],
+  ["The macroeconomy", "calc", "The marginal propensity to consume is 0.75. Investment rises by $2 billion.", "What is the total increase in national income?", "$8 billion", ["$2 billion", "$6 billion", "$1.5 billion"], "Multiplier = 1 / (1 - 0.75) = 4. 4 x $2bn = $8bn."],
+  ["The macroeconomy", "case", "A central bank buys government bonds from banks to increase the money supply.", "Which policy is this?", "Expansionary monetary policy (quantitative easing)", ["Contractionary monetary policy", "Contractionary fiscal policy", "A supply-side policy"], "Buying bonds adds reserves and lowers interest rates."],
+  ["The macroeconomy", "case", "A government invests in education and training and cuts unnecessary regulation to raise productive capacity.", "Which type of policy is this?", "Supply-side policy, which shifts LRAS to the right", ["Expansionary monetary policy", "Demand-side policy", "Protectionism"], "Supply-side policies raise the economy's productive potential."],
+  ["The international economy", "effect", "A country's currency depreciates, but demand for its exports and imports is inelastic in the short run.", "What is the likely effect on the current account?", "It may worsen at first (the J-curve) as import costs rise before volumes adjust", ["It improves immediately", "It is unaffected", "It always improves because exports are cheaper"], "Marshall-Lerner needs demand to be elastic enough, which takes time."],
+  ["The international economy", "case", "Country A can make cloth at a lower opportunity cost than wine, and Country B can make wine at a lower opportunity cost than cloth.", "According to the theory of comparative advantage, what should they do?", "Each should specialise in the good with the lower opportunity cost and trade", ["Both should make both goods to be self-sufficient", "Country A should make everything", "They should use tariffs to protect both industries"], "Comparative advantage gives gains from trade even if one country is better at both."]
+]);
+
+const BIZ_AP_MICRO = bizRows([
+  ["Basic concepts", "calc", "Maya has 5 hours free. She can work at $12 an hour or study. She decides to study.", "What is her opportunity cost?", "$60 in forgone wages", ["$12", "$5", "$0, because studying is free"], "Opportunity cost = 5 hours x $12 = $60."],
+  ["Supply and demand", "effect", "The price of gasoline rises sharply. Gasoline and large SUVs are complements.", "What happens in the market for SUVs?", "Demand falls, so the equilibrium price and quantity fall", ["Demand rises, so the price and quantity rise", "Supply falls, so the price rises", "There is no change"], "A higher price of a complement reduces demand."],
+  ["Supply and demand", "effect", "The government sets a binding price floor above the equilibrium price of wheat.", "What is the result?", "A surplus of wheat", ["A shortage of wheat", "No change in the market", "A lower price"], "A binding price floor above equilibrium creates excess supply."],
+  ["Supply and demand", "calc", "A price rises from $8 to $12. The quantity demanded falls from 60 to 40.", "Using the midpoint method, what is the price elasticity of demand?", "1.0, which is unit elastic", ["0.5, which is inelastic", "2.0, which is elastic", "1.5, which is elastic"], "%ΔP = 4 / 10 = 40%. %ΔQ = 20 / 50 = 40%. PED = 1."],
+  ["Costs and production", "case", "A firm's marginal cost is below its average total cost.", "What is happening to average total cost?", "It is falling", ["It is rising", "It is at its minimum", "It is constant"], "If the marginal value is below the average, the average falls."],
+  ["Costs and production", "calc", "Producing 10 units costs $200 in total. Total fixed cost is $50.", "What is the average variable cost?", "$15", ["$20", "$5", "$25"], "Total variable cost = 150. 150 / 10 = $15."],
+  ["Market structures", "case", "A perfectly competitive firm sells at $10, but its marginal cost at the current output is $12.", "What should it do to maximise profit?", "Reduce output until marginal cost equals the price", ["Increase output", "Raise its price", "Shut down immediately"], "Produce where P = MC. At MC above P, cutting output raises profit."],
+  ["Market structures", "case", "A monopolist faces a downward-sloping demand curve.", "How does it choose its output and price?", "Produce where MR = MC, then charge the price on the demand curve at that quantity", ["Produce where price = MC", "Produce where MR = ATC", "Charge a price equal to MC"], "Monopolists maximise profit at MR = MC, then read the price from demand."],
+  ["Market structures", "effect", "Firms in monopolistic competition are earning economic profits in the short run.", "What happens in the long run?", "New firms enter, demand for each firm falls, and profit falls to zero", ["Firms leave and profit rises", "Profits keep growing", "Price falls to marginal cost"], "Free entry removes economic profit."],
+  ["Market structures", "case", "Two oligopoly firms each choose a high or a low price. Both would earn most if both chose high, but each gains by undercutting the other.", "What does this describe?", "A prisoner's dilemma, where both end up choosing the low price", ["A stable perfect collusion", "A monopoly", "Price discrimination"], "Each firm's dominant strategy is to undercut, so both end up worse off."],
+  ["Factor markets", "case", "A competitive firm decides how many workers to hire.", "How many will it hire?", "Up to the point where the marginal revenue product equals the wage", ["Until the average product is zero", "Until total cost equals revenue", "Until the wage is zero"], "Hire while the extra revenue from a worker exceeds the wage."],
+  ["Market failure", "case", "A person who gets a flu vaccine also protects others from catching it.", "What type of market failure is this?", "A positive externality, so the market under-provides it", ["A negative externality", "A public good problem only", "Monopoly power"], "External benefits mean the social benefit exceeds the private benefit."],
+  ["Market failure", "effect", "A government places a tax equal to the marginal external cost on a polluting good.", "What is the effect?", "It internalises the externality and moves output towards the socially optimal quantity", ["It increases the deadweight loss", "It eliminates all pollution", "It lowers the marginal social cost"], "A Pigouvian tax makes the producer pay the full social cost."],
+  ["Market failure", "case", "National defence benefits everyone, and no one can be excluded from it.", "Why is it usually provided by the government?", "It is non-excludable and non-rival, so private firms face free riders", ["It has very elastic demand", "It generates negative externalities", "It is a normal good"], "Free riders mean that private markets under-provide public goods."]
+]);
+
+const BIZ_AP_MACRO = bizRows([
+  ["Basic concepts", "case", "Country X can produce wheat at a lower opportunity cost than country Y.", "What should country X do?", "Specialise in wheat and trade for other goods", ["Make everything itself", "Ban wheat exports", "Import wheat from Y"], "Specialising by comparative advantage creates gains from trade."],
+  ["Economic indicators", "calc", "Nominal GDP is $21,000 billion and the GDP deflator is 105.", "What is real GDP?", "$20,000 billion", ["$22,050 billion", "$21,105 billion", "$19,000 billion"], "Real GDP = nominal / deflator x 100 = 21,000 / 1.05 = 20,000."],
+  ["Economic indicators", "calc", "The labour force is 160 million and 152 million are employed.", "What is the unemployment rate?", "5%", ["5.3%", "8%", "4.7%"], "Unemployed = 8 million. 8 / 160 = 5%."],
+  ["Economic indicators", "case", "A full-time college student is not working and is not looking for a job.", "How is this person classified?", "Not in the labour force", ["Unemployed", "Employed", "Underemployed"], "Only people actively looking for work are counted as unemployed."],
+  ["Aggregate demand and supply", "effect", "A sudden spike in oil prices raises firms' costs of production.", "What is the short-run effect?", "SRAS shifts left, raising the price level and lowering real GDP", ["AD shifts right, raising the price level and real GDP", "LRAS shifts right", "SRAS shifts right, lowering the price level"], "A negative supply shock causes stagflation."],
+  ["Aggregate demand and supply", "effect", "Consumer confidence rises sharply.", "What is the effect on the economy?", "AD shifts right, raising the price level and real GDP", ["AD shifts left", "SRAS shifts right", "LRAS shifts left"], "More consumption increases aggregate demand."],
+  ["Aggregate demand and supply", "calc", "The marginal propensity to consume is 0.8. The government raises spending by $50 billion.", "What is the maximum change in real GDP?", "$250 billion", ["$200 billion", "$40 billion", "$62.5 billion"], "Multiplier = 1 / (1 - 0.8) = 5. 5 x 50 = 250."],
+  ["The financial sector", "case", "The Federal Reserve buys government bonds on the open market.", "What is the effect on the money supply and interest rates?", "Bank reserves rise, the money supply increases and interest rates fall", ["The money supply falls and interest rates rise", "Reserves fall and interest rates rise", "There is no effect"], "Open-market purchases add reserves."],
+  ["The financial sector", "calc", "The required reserve ratio is 20%. The Fed adds $10 billion of reserves.", "What is the maximum increase in the money supply?", "$50 billion", ["$2 billion", "$20 billion", "$100 billion"], "Money multiplier = 1 / 0.20 = 5. 5 x 10 = 50."],
+  ["The financial sector", "effect", "The government borrows heavily to fund a larger budget deficit.", "What happens in the loanable funds market?", "Demand for loanable funds rises, so the interest rate rises and private investment falls (crowding out)", ["Supply of loanable funds rises, so the interest rate falls", "The interest rate is unaffected", "Private investment rises"], "Government borrowing competes with private borrowers."],
+  ["Policy and the long run", "effect", "The economy moves up along its short-run Phillips curve because of expansionary policy.", "What happens to inflation and unemployment?", "Inflation rises and unemployment falls", ["Inflation falls and unemployment rises", "Both rise", "Both fall"], "In the short run there is a trade-off between inflation and unemployment."],
+  ["Policy and the long run", "case", "The economy is in a deep recession and unemployment is high.", "Which fiscal policy is most appropriate?", "Increase government spending or cut taxes", ["Raise taxes", "Cut government spending", "Sell government bonds to the public"], "Expansionary fiscal policy raises aggregate demand."],
+  ["The open economy", "effect", "US interest rates rise relative to those in other countries.", "What happens to the dollar and net exports?", "The dollar appreciates and net exports fall", ["The dollar depreciates and net exports rise", "The dollar appreciates and net exports rise", "There is no effect"], "Higher rates attract foreign capital, raising demand for the dollar."],
+  ["The open economy", "effect", "The dollar depreciates against other currencies.", "What happens to net exports?", "Exports rise and imports fall, so net exports increase", ["Exports fall and imports rise", "Both exports and imports rise", "There is no change"], "A weaker currency makes US goods cheaper abroad."]
+]);
+
 const GAME_COURSES = [
   { id: "igcse", label: "IGCSE Biology", blurb: "Diseases from IGCSE Biology: infections, deficiencies, smoking, diabetes and inherited disorders.", dx: DX_IGCSE },
   { id: "alevel", label: "A Level Biology", blurb: "A Level diseases, with the biology behind them: toxins, retroviruses, prions and genetics.", dx: DX_ALEVEL },
   { id: "ap", label: "AP Biology", blurb: "Diseases and disorders AP Biology uses as examples: genetics, chromosomes, cell signalling and viruses.", dx: DX_AP },
   { id: "chem-igcse", kind: "lab", label: "IGCSE Chemistry", blurb: "Gas, ion and organic tests, separation methods, electrolysis and reactions.", items: CHEM_IGCSE },
   { id: "chem-alevel", kind: "lab", label: "A Level Chemistry", blurb: "Organic and inorganic tests, redox titrations, transition metals and practical methods.", items: CHEM_ALEVEL },
-  { id: "chem-ap", kind: "lab", label: "AP Chemistry", blurb: "Qualitative tests, titrations, equilibrium, calorimetry, spectroscopy and electrochemistry labs.", items: CHEM_AP }
+  { id: "chem-ap", kind: "lab", label: "AP Chemistry", blurb: "Qualitative tests, titrations, equilibrium, calorimetry, spectroscopy and electrochemistry labs.", items: CHEM_AP },
+  { id: "biz-igcse", kind: "biz", label: "IGCSE Business Studies", blurb: "Business activity, people, marketing, operations, finance and the outside world.", items: BIZ_IGCSE_BUS },
+  { id: "econ-igcse", kind: "biz", label: "IGCSE Economics", blurb: "Scarcity, demand and supply, elasticity, costs, government policy and trade.", items: BIZ_IGCSE_ECON },
+  { id: "biz-alevel", kind: "biz", label: "A Level Business", blurb: "Stakeholders, motivation theory, marketing models, investment appraisal and strategy.", items: BIZ_ALEVEL_BUS },
+  { id: "econ-alevel", kind: "biz", label: "A Level Economics", blurb: "Elasticities, market failure, intervention, the multiplier, AD/AS and trade.", items: BIZ_ALEVEL_ECON },
+  { id: "econ-ap-micro", kind: "biz", label: "AP Microeconomics", blurb: "Opportunity cost, costs, market structures, factor markets and externalities.", items: BIZ_AP_MICRO },
+  { id: "econ-ap-macro", kind: "biz", label: "AP Macroeconomics", blurb: "GDP and unemployment, AD/AS, money, policy and the open economy.", items: BIZ_AP_MACRO }
 ];
 [DX_IGCSE, DX_ALEVEL, DX_AP].forEach((list) => list.forEach((d) => { d.syms = d.sym.map((t) => ({ t: t.replace(/\*$/, ""), g: t.endsWith("*") })); }));
 const GM_ROUNDS = 8;
@@ -5741,7 +5861,7 @@ function gmBuildRound(mode, d, pool) {
   return { options: gmShuffle([...trueOnes.map((t) => ({ t, ok: true })), ...fake.map((t) => ({ t, ok: false }))]) };
 }
 
-function GmPerson({ skin, shirt, hair, mood, doctor, lab }) {
+function GmPerson({ skin, shirt, hair, mood, doctor, lab, biz }) {
   const face = mood === "happy" ? "M-7 -139 q7 7 14 0" : mood === "sad" ? "M-7 -134 q7 -6 14 0" : mood === "sick" ? "M-7 -135 q3.5 -3 7 0 t7 0" : "M-6 -136 h12";
   return (
     <g>
@@ -5753,6 +5873,7 @@ function GmPerson({ skin, shirt, hair, mood, doctor, lab }) {
       {lab && <><rect x="6" y="-92" width="13" height="15" rx="2" fill="none" stroke="#C3CCD8" strokeWidth="2" /><path d="M-6 -116 l6 14 l6 -14" fill="none" stroke="#D5DCE6" strokeWidth="2.5" /></>}
       {doctor && <path d="M-9 -112 q9 22 18 0" fill="none" stroke="#6C7A92" strokeWidth="3" strokeLinecap="round" />}
       {doctor && <circle cx="0" cy="-86" r="4.5" fill="#6C7A92" />}
+      {biz && <><path d="M-10 -116 l10 14 l10 -14z" fill="#FFFFFF" /><path d="M-3 -112 l3 5 l3 -5 l-1.4 24 l-1.6 3 l-1.6 -3z" fill="#E5484D" /></>}
       <rect x="-5" y="-139" width="10" height="9" fill={skin} />
       <circle cx="0" cy="-146" r="21" fill={skin} />
       <path d={`M-22 -148 q2 -24 22 -24 q20 0 22 24 q-8 -12 -22 -12 q-14 0 -22 12z`} fill={hair} />
@@ -5770,7 +5891,7 @@ const GAME_TOPICS = {
   ap: [["Single-gene disorders", ["sickle", "cf", "huntington", "taysachs", "hemophilia", "colorblind", "pku"]], ["Chromosome disorders", ["down", "turner", "klinefelter"]], ["Cell signalling and metabolism", ["diabetes1", "diabetes2", "cholera"]], ["Viruses and cancer", ["hiv", "influenza", "cancer"]]]
 };
 function gmTopicList(course) {
-  if (course.kind === "lab") {
+  if (course.kind === "lab" || course.kind === "biz") {
     const out = [];
     course.items.forEach((x) => { let t = out.find((o) => o[0] === x.g); if (!t) { t = [x.g, []]; out.push(t); } t[1].push(x.id); });
     return out;
@@ -5917,8 +6038,9 @@ function GameModeView() {
   const togglePick = (t) => { if (phase === "ask") setPicked((p) => (p.includes(t) ? p.filter((x) => x !== t) : [...p, t])); };
 
   if (course && course.kind === "lab") return <LabGameView course={course} onBack={() => setCourse(null)} />;
+  if (course && course.kind === "biz") return <BizGameView course={course} onBack={() => setCourse(null)} />;
   if (!course) {
-    const sections = [["Biology", "Hospital Rush: diagnose patients to learn the diseases.", GAME_COURSES.filter((c) => c.kind !== "lab")], ["Chemistry", "Lab Rush: pick the right test or predict the result, and set off the experiments.", GAME_COURSES.filter((c) => c.kind === "lab")]];
+    const sections = [["Biology", "Hospital Rush: diagnose patients to learn the diseases.", GAME_COURSES.filter((c) => c.kind !== "lab")], ["Chemistry", "Lab Rush: pick the right test or predict the result, and set off the experiments.", GAME_COURSES.filter((c) => c.kind === "lab")], ["Business and economics", "Boardroom Rush: advise managers on real-world problems and watch the chart.", GAME_COURSES.filter((c) => c.kind === "biz")]];
     return (
       <div>
         <div className="pp-serif" style={{ fontSize: 26, fontWeight: 700 }}>Game Mode</div>
@@ -5934,7 +6056,7 @@ function GameModeView() {
                   <span>
                     <span style={{ display: "block", fontSize: 16, fontWeight: 700 }}>{c.label}</span>
                     <span className="pp-sub" style={{ display: "block", fontSize: 12.5, marginTop: 3 }}>{c.blurb}</span>
-                    <span className="pp-sub" style={{ display: "block", fontSize: 12, marginTop: 6 }}>{c.kind === "lab" ? `${c.items.length} experiments and tests` : `${c.dx.length} diseases`}</span>
+                    <span className="pp-sub" style={{ display: "block", fontSize: 12, marginTop: 6 }}>{c.kind === "lab" ? `${c.items.length} experiments and tests` : c.kind === "biz" ? `${c.items.length} scenarios` : `${c.dx.length} diseases`}</span>
                   </span>
                 </button>
               ))}
@@ -6366,6 +6488,231 @@ function LabGameView({ course, onBack }) {
   );
 }
 
+function bizBuildRound(it) {
+  return { prompt: `${it.scenario} ${it.q}`, options: gmShuffle([{ t: it.a, ok: true }, ...it.w.map((t) => ({ t, ok: false }))]) };
+}
+const BIZ_MODES = [["case", "Case studies", "The manager describes a situation. Pick the right concept or decision."], ["effect", "Cause and effect", "Something changes. Work out what happens next."], ["calc", "Do the maths", "Break-even, elasticity, multipliers and more. Pick the correct answer."]];
+
+function BizScene({ phase, result, idx, look, mood, patientClass }) {
+  const win = phase === "result" && result;
+  const up = win && result.ok;
+  const down = win && !result.ok;
+  const coins = Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * Math.PI * 2; const r = 40 + (i % 3) * 26; return { dx: Math.round(Math.cos(a) * r), dy: Math.round(Math.sin(a) * r) - 28, d: (i % 5) * 0.04 }; });
+  const line = up ? "20,92 60,80 100,86 140,60 180,66 220,34 260,16" : down ? "20,26 60,36 100,30 140,62 180,56 220,92 260,104" : "20,70 60,56 100,66 140,48 180,58 220,44 260,52";
+  return (
+    <svg viewBox="0 0 640 270" style={{ display: "block", width: "100%", height: "auto" }} role="img" aria-label="A boardroom with a manager and a chart on the wall">
+      <defs><linearGradient id="bizSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#CFE6F7" /><stop offset="1" stopColor="#EAF4FB" /></linearGradient></defs>
+      <rect width="640" height="270" fill="#EEF0F6" />
+      <rect y="190" width="640" height="80" fill="#C9CFDA" /><rect y="186" width="640" height="6" fill="#B1B9C8" />
+      <rect x="24" y="30" width="190" height="112" rx="6" fill="url(#bizSky)" stroke="#9AA7BA" strokeWidth="4" />
+      {[[40, 70, 22, 72], [68, 54, 26, 88], [100, 80, 20, 62], [126, 44, 30, 98], [162, 66, 22, 76], [188, 84, 18, 58]].map(([x, y, w, h], i) => <rect key={i} x={x} y={y} width={w} height={h} fill={["#9FB3CC", "#8CA3C0", "#B3C3D8"][i % 3]} />)}
+      <g transform="translate(300 30)">
+        <rect width="300" height="130" rx="8" fill="#fff" stroke="#9AA7BA" strokeWidth="4" />
+        <path d="M20 20h260M20 50h260M20 80h260M20 110h260" stroke="#E4E8F0" strokeWidth="1.5" />
+        <g transform="translate(12 12)">
+          <polyline key={`${idx}-${up ? "u" : down ? "d" : "n"}`} className="biz-line" points={line} fill="none" stroke={up ? "#2E9E5B" : down ? "#E5484D" : "#4F8FD9"} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+        <text x="20" y="124" fontSize="11" fill="#7C8798" fontFamily="sans-serif">Sales</text>
+        {up && <path d="M262 24 l16 -14 l16 14" fill="none" stroke="#2E9E5B" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />}
+        {down && <path d="M262 14 l16 14 l16 -14" fill="none" stroke="#E5484D" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />}
+      </g>
+      <g transform="translate(470 192)">
+        <rect x="-4" y="-34" width="150" height="14" rx="4" fill="#5E6A80" /><rect x="6" y="-20" width="8" height="44" fill="#7A869A" /><rect x="126" y="-20" width="8" height="44" fill="#7A869A" />
+        <rect x="24" y="-58" width="46" height="26" rx="3" fill="#2C3F57" /><rect x="28" y="-54" width="38" height="18" rx="2" fill="#6FB1E8" /><rect x="14" y="-34" width="66" height="4" rx="2" fill="#9AA7BA" />
+        {[0, 1, 2].map((i) => <ellipse key={i} cx="108" cy={-38 - i * 6} rx="14" ry="4.5" fill="#F2C94C" stroke="#C99A1E" strokeWidth="1.5" />)}
+      </g>
+      <ellipse cx="220" cy="236" rx="34" ry="6" fill="rgba(0,0,0,0.12)" />
+      <g transform="translate(220 236)"><g className={patientClass} key={`${idx}-${phase === "walking" ? "w" : "x"}`}><GmPerson skin={look.skin} shirt="#2C3F57" hair={look.hair} mood={mood} biz /></g></g>
+      {up && (
+        <g key={`coins-${idx}`} transform="translate(395 120)">
+          <circle className="lab-flash" r="26" fill="#FFE27A" />
+          {coins.map((p, i) => <g key={i} className="lab-p" style={{ "--dx": `${p.dx}px`, "--dy": `${p.dy}px`, animationDelay: `${p.d}s` }}><circle r="9" fill="#F2C94C" stroke="#C99A1E" strokeWidth="1.5" /><text y="3.5" textAnchor="middle" fontSize="10" fontWeight="700" fill="#8A6A0C" fontFamily="sans-serif">$</text></g>)}
+        </g>
+      )}
+      {down && (
+        <g key={`paper-${idx}`} transform="translate(395 110)">
+          {[[-24, 0], [0, 0.1], [24, 0.2], [-10, 0.3], [14, 0.4]].map(([x, d], i) => <circle key={i} className="lab-smoke" cx={x} cy={0} r={11} fill="#fff" stroke="#B1B9C8" strokeWidth="2" style={{ animationDelay: `${d}s` }} />)}
+        </g>
+      )}
+    </svg>
+  );
+}
+
+function BizGameView({ course, onBack }) {
+  const reduced = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const pool = course.items;
+  const [screen, setScreen] = useState("menu");
+  const [mode, setMode] = useState("case");
+  const [queue, setQueue] = useState([]);
+  const [idx, setIdx] = useState(0);
+  const [lives, setLives] = useState(3);
+  const [score, setScore] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [phase, setPhase] = useState("walking");
+  const [round, setRound] = useState(null);
+  const [look, setLook] = useState({ skin: GM_SKIN[0], hair: GM_HAIR[0] });
+  const [chosen, setChosen] = useState(-1);
+  const [result, setResult] = useState(null);
+  const [review, setReview] = useState([]);
+  const [rightCount, setRightCount] = useState(0);
+  const [weakTick, setWeakTick] = useState(0);
+  const [topics, setTopics] = useState(() => gmReadTopics(course.id));
+  const [best, setBest] = useLocalState("preplist:gameBest", {});
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const it = queue[idx];
+  const weakIds = useMemo(() => gmReadWeak(course.id), [course.id, weakTick, screen]);
+  const bestHere = (best && best[course.id]) || 0;
+  const eligible = (m) => pool.filter((x) => x.kind === m);
+
+  function begin(i, q) {
+    setIdx(i); setRound(bizBuildRound(q[i])); setResult(null); setChosen(-1);
+    setLook({ skin: gmPick(GM_SKIN), hair: gmPick(GM_HAIR) });
+    setPhase("walking");
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setPhase("ask"), reduced ? 300 : 1900);
+  }
+  function start(m, onlyWeak) {
+    const all = m === "all" ? pool : eligible(m);
+    let list = onlyWeak ? all : gmScoped(course, topics, all);
+    const n = Math.min(GM_ROUNDS, list.length);
+    let q;
+    if (onlyWeak) {
+      const weak = gmShuffle(all.filter((x) => weakIds.includes(x.id)));
+      q = [...weak, ...gmShuffle(all.filter((x) => !weakIds.includes(x.id)))].slice(0, Math.max(Math.min(weak.length, n), Math.min(4, n)));
+    } else q = gmShuffle(list).slice(0, n);
+    setMode(m); setQueue(q); setLives(3); setScore(0); setStreak(0); setReview([]); setRightCount(0); setScreen("play");
+    begin(0, q);
+  }
+  function markWeak(id, bad) {
+    const cur = gmReadWeak(course.id);
+    gmWriteWeak(course.id, bad ? (cur.includes(id) ? cur : [...cur, id]) : cur.filter((x) => x !== id));
+    setWeakTick((t) => t + 1);
+  }
+  function answer(i) {
+    if (phase !== "ask") return;
+    const ok = round.options[i].ok;
+    setChosen(i);
+    const pts = 10 + Math.min(streak, 3) * 2;
+    if (ok) { setScore((s) => s + pts); setStreak((s) => s + 1); setRightCount((c) => c + 1); }
+    else { setLives((l) => l - 1); setStreak(0); setReview((r) => [...r, { it, picked: round.options[i].t }]); }
+    markWeak(it.id, !ok);
+    setResult({ ok, points: ok ? pts : 0 });
+    setPhase("result");
+  }
+  function next() {
+    const over = lives <= 0 || idx + 1 >= queue.length;
+    setPhase("leaving");
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      if (over) { setScreen("over"); setBest((b) => ({ ...(b || {}), [course.id]: Math.max((b && b[course.id]) || 0, score) })); }
+      else begin(idx + 1, queue);
+    }, reduced ? 100 : 800);
+  }
+  const hearts = <span aria-label={`${Math.max(0, lives)} lives left`} style={{ letterSpacing: 2, color: "#E5484D", fontSize: 18 }}>{"♥".repeat(Math.max(0, lives))}<span style={{ color: "color-mix(in srgb, var(--text) 18%, transparent)" }}>{"♥".repeat(Math.max(0, 3 - Math.max(0, lives)))}</span></span>;
+
+  if (screen === "menu" || screen === "over") {
+    const weakItems = pool.filter((x) => weakIds.includes(x.id));
+    return (
+      <div>
+        <button className="pp-btn pp-btn-ghost" style={{ padding: "6px 12px", fontSize: 12.5, marginBottom: 12 }} onClick={onBack}>← All courses</button>
+        {screen === "over" && (
+          <div className="pp-card pp-sec" style={{ marginBottom: 14 }}>
+            <div style={{ textAlign: "center" }}>
+              <div className="pp-serif" style={{ fontSize: 26, fontWeight: 700 }}>{lives <= 0 ? "The company has gone bust!" : "A profitable quarter!"}</div>
+              <div style={{ fontSize: 40, fontWeight: 800, letterSpacing: "-0.03em", margin: "6px 0" }}>{score} <span style={{ fontSize: 15, color: "var(--muted)", fontWeight: 600 }}>points</span></div>
+              <div className="pp-sub" style={{ fontSize: 13 }}>{rightCount} of {queue.length} right · Best score: {Math.max(bestHere, score)}</div>
+            </div>
+            <div style={{ marginTop: 16 }}>
+              {review.length === 0 ? <div style={{ textAlign: "center", fontWeight: 600 }}>No gaps this time. Every decision was right!</div> : (
+                <>
+                  <div className="pp-eyebrow" style={{ marginBottom: 8 }}>What to revise ({review.length})</div>
+                  {review.map((r, i) => (
+                    <div key={`${r.it.id}-${i}`} style={{ padding: "12px 0", borderTop: i ? "1px solid var(--border)" : "none" }}>
+                      <div style={{ fontWeight: 700, fontSize: 14.5 }}>{r.it.g}</div>
+                      <div style={{ fontSize: 13, marginTop: 4 }}>{r.it.scenario} <b>{r.it.q}</b></div>
+                      <div style={{ fontSize: 13, marginTop: 4 }}><b>You chose:</b> {r.picked}</div>
+                      <div style={{ fontSize: 13, marginTop: 3 }}><b>Correct answer:</b> {r.it.a}</div>
+                      <div style={{ fontSize: 13, marginTop: 3 }}><b>Why:</b> {r.it.why}</div>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+          </div>
+        )}
+        <div className="pp-card pp-sec">
+          <div className="pp-serif" style={{ fontSize: 24, fontWeight: 700 }}>Boardroom Rush: {course.label}</div>
+          <div className="pp-sub" style={{ margin: "4px 0 14px", fontSize: 13.5 }}>You are the new business adviser. A manager walks in with a real-world problem. Give the right advice and the profits roll in. You have 3 lives and up to {Math.min(GM_ROUNDS, pool.length)} decisions per shift.</div>
+          <GameTopics course={course} selected={topics} onChange={(v) => { setTopics(v); gmWriteTopics(course.id, v); }} />
+          <div className="pp-two">
+            {BIZ_MODES.map(([k, label, sub]) => (
+              <button key={k} className="pp-card pp-deck" style={{ padding: 16 }} onClick={() => start(k)} disabled={eligible(k).length === 0}>
+                <div style={{ fontWeight: 700, fontSize: 15.5 }}>{label}</div>
+                <div className="pp-sub" style={{ fontSize: 12.5, marginTop: 4 }}>{sub}</div>
+              </button>
+            ))}
+            <button className="pp-card pp-deck" style={{ padding: 16 }} onClick={() => start("all")}>
+              <div style={{ fontWeight: 700, fontSize: 15.5 }}>Mixed</div>
+              <div className="pp-sub" style={{ fontSize: 12.5, marginTop: 4 }}>A bit of everything, like a real exam.</div>
+            </button>
+          </div>
+          {weakItems.length > 0 && (
+            <div style={{ marginTop: 14, padding: 14, borderRadius: 14, background: "var(--bg)", border: "1px solid var(--border)" }}>
+              <div className="pp-eyebrow">Your revision list ({weakItems.length})</div>
+              <div style={{ fontSize: 13, margin: "6px 0 10px" }}>{weakItems.slice(0, 6).map((x, i) => <div key={i} style={{ margin: "3px 0" }}>• {x.q}</div>)}{weakItems.length > 6 ? <div className="pp-sub" style={{ fontSize: 12 }}>and {weakItems.length - 6} more</div> : null}</div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button className="pp-btn pp-btn-ghost" style={{ padding: "7px 14px", fontSize: 13 }} onClick={() => start("all", true)}>Practise these</button>
+                <button className="pp-btn pp-btn-ghost" style={{ padding: "7px 14px", fontSize: 13 }} onClick={() => { gmWriteWeak(course.id, []); setWeakTick((t) => t + 1); }}>Clear list</button>
+              </div>
+            </div>
+          )}
+          <div className="pp-sub" style={{ fontSize: 12, marginTop: 12 }}>Best score: {bestHere}. Always check your own notes and mark scheme too.</div>
+        </div>
+      </div>
+    );
+  }
+
+  const mood = phase === "result" ? (result && result.ok ? "happy" : "sad") : phase === "walking" || phase === "leaving" ? "walk" : "ask";
+  const patientClass = phase === "walking" ? "gm-in gm-walking" : phase === "leaving" ? "gm-out gm-walking" : phase === "result" ? (result && result.ok ? "gm-jump" : "gm-shake") : "gm-idle";
+  const bubble = phase === "result" ? (result && result.ok ? "Excellent advice! The numbers are looking great." : "Hmm... that won't work. The numbers are dropping.") : round ? round.prompt : "";
+  return (
+    <div>
+      <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 10, flexWrap: "wrap" }}>
+        <div style={{ fontWeight: 700 }}>Decision {Math.min(idx + 1, queue.length)} of {queue.length}</div>
+        {hearts}
+        <div style={{ marginLeft: "auto", fontWeight: 700 }}>Score {score}{streak > 1 ? ` · ${streak} in a row` : ""}</div>
+        <button className="pp-btn pp-btn-ghost" style={{ padding: "5px 11px", fontSize: 12.5 }} onClick={() => { clearTimeout(timer.current); setScreen("menu"); }}>Quit</button>
+      </div>
+      <div className="pp-card" style={{ position: "relative", overflow: "hidden", padding: 0 }}>
+        <BizScene phase={phase} result={result} idx={idx} look={look} mood={mood} patientClass={patientClass} />
+        {phase === "result" && result && result.points > 0 && <div className="gm-float" style={{ position: "absolute", left: "58%", top: "20%", fontSize: 26, fontWeight: 800, color: "#2E9E5B" }}>+{result.points}</div>}
+      </div>
+      <div className="pp-card pp-sec" style={{ marginTop: 14, minHeight: 120 }}>
+        {(phase === "walking" || phase === "leaving") && <div className="pp-sub">{phase === "walking" ? "A manager is walking in…" : "Next decision…"}</div>}
+        {phase === "ask" && round && (
+          <div>
+            <div style={{ fontSize: 14.5, lineHeight: 1.55, marginBottom: 12 }}><div className="pp-eyebrow" style={{ marginBottom: 6 }}>{it.g}</div>{it.scenario}<div style={{ fontWeight: 700, marginTop: 6 }}>{it.q}</div></div>
+            <div style={{ display: "grid", gap: 8 }}>
+              {round.options.map((o, i) => <button key={i} className="pp-btn pp-btn-ghost" style={{ padding: "11px 14px", textAlign: "left", fontSize: 14, fontWeight: 600, lineHeight: 1.4 }} onClick={() => answer(i)}>{o.t}</button>)}
+            </div>
+          </div>
+        )}
+        {phase === "result" && it && result && (
+          <div>
+            <div style={{ fontSize: 17, fontWeight: 700, color: result.ok ? "#2E9E5B" : "#C8454A" }}>{result.ok ? "Correct!" : "Not quite."}</div>
+            <div style={{ margin: "8px 0", display: "grid", gap: 6 }}>
+              {round.options.map((o, i) => <div key={i} style={{ padding: "8px 12px", borderRadius: 10, fontSize: 13.5, fontWeight: 600, background: o.ok ? "#DDF3E4" : "color-mix(in srgb, var(--text) 6%, transparent)", color: o.ok ? "#1F6B3C" : "var(--muted)", border: i === chosen && !o.ok ? "1.5px solid #C8454A" : "1.5px solid transparent", textDecoration: i === chosen && !o.ok ? "line-through" : "none" }}>{o.ok ? "✓ " : ""}{o.t}</div>)}
+            </div>
+            <div style={{ fontSize: 13.5, lineHeight: 1.55, margin: "8px 0 12px" }}><b>Why:</b> {it.why}</div>
+            <button className="pp-btn pp-btn-primary" style={{ padding: "10px 22px" }} onClick={next}>{lives <= 0 || idx + 1 >= queue.length ? "See results" : "Next decision"}</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const HOME_TILES = [
   { id: "notes", label: "Notes", sub: "Read and save class notes", icon: BookOpen },
   { id: "videos", label: "Videos", sub: "Watch lessons and walkthroughs", icon: VideoIcon },
@@ -6374,7 +6721,7 @@ const HOME_TILES = [
   { id: "flashcards", label: "Study Hub", sub: "Flashcards and study techniques", icon: Star },
   { id: "tools", label: "Tracker", sub: "Streak, grades and exam countdowns", icon: Clock },
   { id: "survey", label: "Survey", sub: "Tell us how to make this better", icon: ListChecks },
-  { id: "game", label: "Game Mode", sub: "Biology and chemistry games", icon: Sparkles },
+  { id: "game", label: "Game Mode", sub: "Biology, chemistry, business and economics games", icon: Sparkles },
   { id: "contact", label: "Contact", sub: "Get in touch with us", icon: Mail }
 ];
 const HOME_ADMIN_TILES = [
